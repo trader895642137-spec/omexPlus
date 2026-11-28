@@ -10,6 +10,9 @@ document.getElementById('mainButton').addEventListener('click', () => {
     chrome.runtime.sendMessage({
         type: 'START_TELLING_LOOP_PORTFOLIO_TO_FILTER'
     });
+    chrome.runtime.sendMessage({
+        type: 'START_LONG_ORDER_MONITORING'
+    });
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
 

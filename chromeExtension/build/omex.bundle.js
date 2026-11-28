@@ -2363,7 +2363,8 @@ const OMEXApi = {
     GetBaseDerivativeInstruments,
     isAutomaticFreeETF,
     deleteGroup,
-    getOrders
+    getOrders,
+    getTodayOpenOrders
 }
 
 /***/ }),
