@@ -114,7 +114,7 @@ async function ensureNotificationPermission() {
 // اصلاح گارد با قفل (lock)
 const notificationLocks = {};
 
-const showNotification = async ({ title, body, tag, requireInteraction ,copyToClipboardText}) => {
+const showNotification = async ({ title, body, tag, requireInteraction, copyToClipboardText, allowWhenVisible = false }) => {
     if (_isSilentNotificationModeActive) return;
     
     // گارد اول: بررسی زمان
@@ -128,7 +128,7 @@ const showNotification = async ({ title, body, tag, requireInteraction ,copyToCl
     try {
         const permission = await ensureNotificationPermission();
         if (permission !== "granted") return;
-        if (!document.hidden) return;
+        if (!document.hidden && !allowWhenVisible) return;
         
         // ست کردن زمان قبل از ایجاد نوتیف
         lastNotifTime[tag] = Date.now();
