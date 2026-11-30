@@ -5,6 +5,33 @@ let lastDataReceivedAt = Date.now();
 let calculatedAvgPriceMismatchForAllResult;
 const DATA_TIMEOUT = 10_000; // 10 seconds
 
+const normalizePersianSymbolName = (name) => {
+  if (typeof name !== 'string') return '';
+
+  return name
+    .normalize('NFKC')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u200C\u200D\u200E\u200F\u2060\uFE70-\uFEFF]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ؤ/g, 'و')
+    .replace(/[ئىيېۑ]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/ۀ/g, 'ه')
+    .replace(/ة/g, 'ه')
+    .replace(/[۰٠]/g, '0')
+    .replace(/[۱١]/g, '1')
+    .replace(/[۲٢]/g, '2')
+    .replace(/[۳٣]/g, '3')
+    .replace(/[۴٤]/g, '4')
+    .replace(/[۵٥]/g, '5')
+    .replace(/[۶٦]/g, '6')
+    .replace(/[۷٧]/g, '7')
+    .replace(/[۸٨]/g, '8')
+    .replace(/[۹٩]/g, '9')
+    .replace(/ـ/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+};
+
 const notifyError = (error, context = '') => {
   console.error(`[WATCHER ERROR] ${context}`, error);
 
@@ -155,9 +182,12 @@ const enrichStrategyGroupInfoListByInstrumentPrices = (strategyGroupInfoList,tra
   strategyGroupInfoList = strategyGroupInfoList.map(strategyGroupInfo=>{
 
     strategyGroupInfo.strategyPositions = strategyGroupInfo.strategyPositions.map(strategyPosition=>{
+      const normalizedPositionName = normalizePersianSymbolName(strategyPosition.instrumentName);
+      const tradedInstrument = tradedInstrumentList.find(tradedInstrument =>
+        normalizePersianSymbolName(tradedInstrument.instrumentName) === normalizedPositionName
+      );
 
-      const tradedInstrument = tradedInstrumentList.find(tradedInstrument=>tradedInstrument.instrumentName.replaceAll('ي', 'ی') === strategyPosition.instrumentName.replaceAll('ي', 'ی'));
-
+      if (!tradedInstrument) return strategyPosition;
       
       strategyPosition.getBestOffsetPrice = () => {
         if (!strategyPosition.isOption) {
@@ -273,9 +303,11 @@ const checkAndInform = ({ strategyGroupInfoList }) => {
     }
 
     let hasAlarmProfit = false;
+
+    const offsetProfitOfStrategy = strategyGroupInfo.offsetProfitOfStrategy;
     
-    if (isReachedToExpectedOffsetProfit({
-      profitLossByOffsetOrdersPercent: strategyGroupInfo.offsetProfitOfStrategy.profitLossByOffsetOrdersPercent,
+    if (offsetProfitOfStrategy && isReachedToExpectedOffsetProfit({
+      profitLossByOffsetOrdersPercent: offsetProfitOfStrategy.profitLossByOffsetOrdersPercent,
       profitPercentOfCurrentPositionsByNearSettlementPrices,
       expectedProfit
     })) {
@@ -289,7 +321,7 @@ const checkAndInform = ({ strategyGroupInfoList }) => {
       });
     }
 
-    if (isProfitEnough({
+    if (Number.isFinite(profitPercentByBestPrices) && isProfitEnough({
       strategyPositions,
       totalProfitPercent: profitPercentByBestPrices,
       expectedProfit
@@ -326,8 +358,8 @@ try {
 
         lastDataReceivedAt = Date.now();
         strategyGroupInfoList = enrichStrategyGroupInfoListByInstrumentPrices(strategyGroupInfoList, list);
+        checkAndInform({ strategyGroupInfoList });
         renderStrategies();
-        checkAndInform({ strategyGroupInfoList })
       } catch (error) {
         notifyError(error, 'Watcher - دریافت قیمت‌ها');
       }
@@ -363,10 +395,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         item => item.strategyName !== strategyInfo.strategyName
       );
 
-
-
       strategyGroupInfoList.push({ ...strategyInfo });
 
+      checkAndInform({ strategyGroupInfoList });
       renderStrategies();
       sendResponse({ isAdded: true });
 
@@ -393,6 +424,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       });
 
+      checkAndInform({ strategyGroupInfoList });
       renderStrategies();
       sendResponse({ isAdded: true });
 
@@ -479,6 +511,7 @@ loadBtn.addEventListener('click', () => {
       const data = localStorage.getItem(cacheKey);
       strategyGroupInfoList =  data ? JSON.parse(data) : null;
       strategyGroupInfoList = strategyGroupInfoList.map(deserializeStrategyInfo);
+      checkAndInform({ strategyGroupInfoList });
       renderStrategies();
     } catch (error) {
       console.error('خطا در بازیابی:', error);
@@ -682,7 +715,7 @@ function renderStrategies() {
       </div>
 
 
-      ${profitLossByOffsetOrdersPercent!=null ? `<div >
+      ${profitLossByOffsetOrdersPercent!=null && Number.isFinite(profitLossByOffsetOrdersPercent) ? `<div >
       <label>موقعیت باز: </label>
       <span style="color:${profitLossByOffsetOrdersPercent >= 0 ? 'green' : 'red'};">${profitLossByOffsetOrdersPercent.toLocaleString('en-US', {
                     minimumFractionDigits: 0,
@@ -690,7 +723,7 @@ function renderStrategies() {
                 })}</span>
                 
       </div>`:``}
-      ${profitPercentByBestPrices ?`<div > 
+      ${profitPercentByBestPrices != null && Number.isFinite(profitPercentByBestPrices) ?`<div > 
         <label>موقعیت جدید: </label>
         <span style="color:${profitPercentByBestPrices >= 0 ? 'green' : 'red'};"> 
           ${profitPercentByBestPrices.toLocaleString('en-US', {
