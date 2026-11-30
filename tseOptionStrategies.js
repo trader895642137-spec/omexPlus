@@ -11834,6 +11834,8 @@ const ATTRACTIVE_PROFIT_CONFIG = {
             BEPS_COLLAR: null,
             BECS_COLLAR: null,
             BUPS_COLLAR: null,
+            SHORT_STRANGLE:strategy => strategy.percentPerMonth > 0.20,
+            SHORT_GUTS:strategy => strategy.percentPerMonth > 0.20,
             LongGUTS_STRANGLE: strategy => strategy.percentPerMonth > 0.07,
             CALL_BUTTERFLY: strategy => strategy.profitPercent > 0.1,
             PUT_BUTTERFLY: strategy => strategy.profitPercent > 0.1,
