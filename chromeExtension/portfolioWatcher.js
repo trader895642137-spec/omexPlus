@@ -1,5 +1,6 @@
 import { calculateExerciseCost, isBuyQueue, isSellQueue, showNotification, totalCostCalculatorForPriceTypes } from "../common";
 import { calcOffsetProfitOfStrategy, hasCurrentQuantityIssue, isProfitEnough, isReachedToExpectedOffsetProfit, STRATEGY_NAME_PROFIT_CALCULATOR } from "../omex";
+import { persistWatcherDebugLog } from "./libs/watcherDebugLogger";
 
 let lastDataReceivedAt = Date.now();
 let calculatedAvgPriceMismatchForAllResult;
@@ -187,6 +188,16 @@ const enrichStrategyGroupInfoListByInstrumentPrices = (strategyGroupInfoList,tra
         normalizePersianSymbolName(tradedInstrument.instrumentName) === normalizedPositionName
       );
 
+      strategyPosition._watcherPriceMatched = !!tradedInstrument;
+
+      strategyPosition._watcherMarketPrice = tradedInstrument
+        ? {
+          instrumentName: tradedInstrument.instrumentName,
+          bestBuy: tradedInstrument.bestBuy,
+          bestSell: tradedInstrument.bestSell,
+        }
+        : null;
+
       if (!tradedInstrument) return strategyPosition;
       
       strategyPosition.getBestOffsetPrice = () => {
@@ -259,6 +270,12 @@ const enrichStrategyGroupInfoListByInstrumentPrices = (strategyGroupInfoList,tra
         `محاسبه سود استراتژی ${strategyGroupInfo?.strategyName || ''}`
       );
     }
+
+    if(strategyGroupInfo.strategyPositions.find(strategyPosition=>!strategyPosition._watcherPriceMatched)){
+
+      persistWatcherDebugLog(strategyGroupInfo);
+    }
+
 
 
     return strategyGroupInfo
