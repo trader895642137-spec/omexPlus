@@ -120,6 +120,7 @@ const getOmexTab = async () => {
 };
 
 
+
 const simpleNotifyError = (error, context = '') => {
   console.error(`[Extension Error] ${context}`, error);
 
@@ -137,13 +138,29 @@ const simpleNotifyError = (error, context = '') => {
     message = String(error);
   }
 
-  chrome.notifications.create(`notification-${Date.now()}`, {
+  const options = {
     type: 'basic',
-    iconUrl: 'icon.png',
+    iconUrl: chrome.runtime.getURL('icon.png'),
     title: '❌ Extension Error',
-    message: `${context ? context + ': ' : ''}${message}`.slice(0, 500),
-  });
+    message: `${context ? context + ': ' : ''}${message}`.slice(0, 500)
+  };
+
+  chrome.notifications.create(
+    `notification-${Date.now()}`,
+    options,
+    (notificationId) => {
+      const error = chrome.runtime.lastError;
+
+      if (error) {
+        console.error('[Notification API Error]', error.message);
+        return;
+      }
+
+      console.log('[Notification Created Successfully]', notificationId);
+    }
+  );
 };
+
 
 
 
@@ -403,33 +420,141 @@ async function startTellingLoopPortfolioToFilter() {
 
 
 
-async function showOmexNotification({
-  title,
-  body,
-  requireInteraction,
-  tag
-}) {
-  const tab = await (0,_background_utils__WEBPACK_IMPORTED_MODULE_0__.getOmexTab)();
 
-  if (!tab?.id) {
+
+
+
+
+
+
+const LONG_ORDER_ALARM = 'long-order-monitoring';
+
+// حداقل زمان انتظار برای هشدار
+const LONG_ORDER_THRESHOLD_MINUTES = 5;
+
+// جلوگیری از شروع هم‌زمان توسط چند تب
+let longOrderMonitoringStarting = false;
+
+async function startLongOrderMonitoring() {
+
+  if (longOrderMonitoringStarting) {
     return;
   }
 
-  return await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    world: 'MAIN',
-    func: async (notification) => {
-      return await window.omexLib?.showNotification(notification);
-    },
-    args: [{
-      title,
-      body,
-      requireInteraction,
-      tag
-    }]
-  });
+  longOrderMonitoringStarting = true;
+
+  try {
+    const existingAlarm = await chrome.alarms.get(LONG_ORDER_ALARM);
+
+    if (existingAlarm) {
+      return;
+    }
+
+    chrome.alarms.create(LONG_ORDER_ALARM, {
+      periodInMinutes: 1
+    });
+
+    // اولین بررسی بلافاصله انجام شود
+    await checkLongOpenOrders();
+
+  } finally {
+    longOrderMonitoringStarting = false;
+  }
 }
 
+
+async function getTodayOpenOrdersFromOMEX() {
+
+  const tab = await (0,_background_utils__WEBPACK_IMPORTED_MODULE_0__.getOmexTab)();
+
+  if (!tab?.id) {
+    throw new Error("تب OMEX پیدا نشد");
+  }
+
+  const result = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    world: 'MAIN',
+    func: async () => {
+      return await window.omexLib?.OMEXApi?.getTodayOpenOrders();
+    }
+  });
+
+  return result?.[0]?.result || [];
+}
+
+
+function formatOrderWaitingTime(minutes) {
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours > 0) {
+    return `${hours} ساعت و ${remainingMinutes} دقیقه`;
+  }
+
+  return `${remainingMinutes} دقیقه`;
+}
+
+
+async function checkLongOpenOrders() {
+
+  const orders = await getTodayOpenOrdersFromOMEX();
+
+  if (!Array.isArray(orders)) {
+    return;
+  }
+
+  const now = Date.now();
+
+  // سفارش‌هایی که هنوز باز هستند
+  const openOrders = orders.filter(order =>
+    !order.hasError &&
+    Number(order.remainingQuantity) > 0 &&
+    order.createdDate
+  );
+
+  // شناسه سفارش‌هایی که در حال حاضر باز هستند
+  const currentOrderIds = new Set(
+    openOrders.map(order => String(order.id))
+  );
+
+  
+
+  
+
+  for (const order of openOrders) {
+
+    const createdTime = new Date(order.createdDate).getTime();
+
+    if (!Number.isFinite(createdTime)) {
+      continue;
+    }
+
+    const waitingMinutes = (now - createdTime) / 60000;
+
+    if (waitingMinutes < LONG_ORDER_THRESHOLD_MINUTES) {
+      continue;
+    }
+
+    const side = order.orderSide === 'Buy' ? 'خرید' : 'فروش';
+
+    try {
+       (0,_background_utils__WEBPACK_IMPORTED_MODULE_0__.simpleNotifyError)('⚠️ سفارش طولانی‌شده', [
+          `نماد: ${order.instrumentId}`,
+          `نوع سفارش: ${side}`,
+          `قیمت: ${order.orderPrice}`,
+          `حجم باقی‌مانده: ${order.remainingQuantity}`,
+          `مدت انتظار: ${formatOrderWaitingTime(Math.floor(waitingMinutes))}`
+        ].join('\n'));
+
+      
+    } catch (error) {
+      console.error('Long order notification failed:', order.id, error);
+    }
+  }
+
+  
+}
 
 
 
@@ -470,6 +595,24 @@ chrome.alarms.onAlarm.addListener(async alarm => {
       return;
     }
 
+
+    if (alarm.name === LONG_ORDER_ALARM) {
+
+      if (!isBetween8To1230) {
+        await chrome.alarms.clear(LONG_ORDER_ALARM);
+        return;
+      }
+
+      try {
+        await checkLongOpenOrders();
+      } catch (error) {
+        (0,_background_utils__WEBPACK_IMPORTED_MODULE_0__.simpleNotifyError)(error, "بررسی سفارش‌های طولانی‌شده");
+      }
+
+      return;
+    }
+
+
   } catch (error) {
     console.error("Alarm error:", error);
     (0,_background_utils__WEBPACK_IMPORTED_MODULE_0__.simpleNotifyError)(
@@ -495,6 +638,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       if (msg.type === 'START_TELLING_LOOP_PORTFOLIO_TO_FILTER') {
         await startTellingLoopPortfolioToFilter();
+      }
+      if (msg.type === 'START_LONG_ORDER_MONITORING') {
+        await startLongOrderMonitoring();
       }
 
       if (msg.type === "portfolioList") {
@@ -522,8 +668,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
         return true;
       }
-
       
+
+
 
     } catch (error) {
 

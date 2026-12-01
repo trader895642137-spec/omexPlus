@@ -5639,21 +5639,39 @@ const getInstrumentInfoBySymbol2 = async (instrumentName)=>{
 }
 
 
-const deleteAllOpenOrders =async ()=>{
-
-
+const deleteAllOpenOrders = async () => {
     const openOrderList = await getTodayOpenOrders();
 
-    for (let i = 0; i < openOrderList.length; i++) {
+    // ابتدا حذف تمام سفارش‌های غیرسهامی
+    const nonStockOrders = openOrderList.filter(
+        order => order.marketType !== "Stock"
+    );
+
+    for (const { orderId, id } of nonStockOrders) {
         await new Promise(resolve => setTimeout(resolve, 10));
-        const {orderId,id}=openOrderList[i];
-        await deleteOrder({orderId,id});
+        await deleteOrder({ orderId, id });
     }
 
+    // سپس بررسی سفارش‌های سهامی
+    const stockOrders = openOrderList.filter(
+        order => order.marketType === "Stock"
+    );
 
-    return
+    if (stockOrders.length > 0) {
+        const confirmed = confirm(
+            `تعداد ${stockOrders.length} سفارش سهامی باز وجود دارد.\nآیا از حذف آن‌ها مطمئن هستید؟`
+        );
 
-}
+        if (confirmed) {
+            for (const { orderId, id } of stockOrders) {
+                await new Promise(resolve => setTimeout(resolve, 10));
+                await deleteOrder({ orderId, id });
+            }
+        }
+    }
+
+    return;
+};
 
 const formatDate = (date) => {
         const year = date.getFullYear();
@@ -6343,7 +6361,8 @@ const OMEXApi = {
     GetBaseDerivativeInstruments,
     isAutomaticFreeETF,
     deleteGroup,
-    getOrders
+    getOrders,
+    getTodayOpenOrders
 }
 
 /***/ }),
@@ -6832,6 +6851,33 @@ let lastDataReceivedAt = Date.now();
 let calculatedAvgPriceMismatchForAllResult;
 const DATA_TIMEOUT = 10_000; // 10 seconds
 
+const normalizePersianSymbolName = (name) => {
+  if (typeof name !== 'string') return '';
+
+  return name
+    .normalize('NFKC')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u200C\u200D\u200E\u200F\u2060\uFE70-\uFEFF]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ؤ/g, 'و')
+    .replace(/[ئىيېۑ]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/ۀ/g, 'ه')
+    .replace(/ة/g, 'ه')
+    .replace(/[۰٠]/g, '0')
+    .replace(/[۱١]/g, '1')
+    .replace(/[۲٢]/g, '2')
+    .replace(/[۳٣]/g, '3')
+    .replace(/[۴٤]/g, '4')
+    .replace(/[۵٥]/g, '5')
+    .replace(/[۶٦]/g, '6')
+    .replace(/[۷٧]/g, '7')
+    .replace(/[۸٨]/g, '8')
+    .replace(/[۹٩]/g, '9')
+    .replace(/ـ/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+};
+
 const notifyError = (error, context = '') => {
   console.error(`[WATCHER ERROR] ${context}`, error);
 
@@ -6982,9 +7028,12 @@ const enrichStrategyGroupInfoListByInstrumentPrices = (strategyGroupInfoList,tra
   strategyGroupInfoList = strategyGroupInfoList.map(strategyGroupInfo=>{
 
     strategyGroupInfo.strategyPositions = strategyGroupInfo.strategyPositions.map(strategyPosition=>{
+      const normalizedPositionName = normalizePersianSymbolName(strategyPosition.instrumentName);
+      const tradedInstrument = tradedInstrumentList.find(tradedInstrument =>
+        normalizePersianSymbolName(tradedInstrument.instrumentName) === normalizedPositionName
+      );
 
-      const tradedInstrument = tradedInstrumentList.find(tradedInstrument=>tradedInstrument.instrumentName.replaceAll('ي', 'ی') === strategyPosition.instrumentName.replaceAll('ي', 'ی'));
-
+      if (!tradedInstrument) return strategyPosition;
       
       strategyPosition.getBestOffsetPrice = () => {
         if (!strategyPosition.isOption) {
@@ -7100,9 +7149,11 @@ const checkAndInform = ({ strategyGroupInfoList }) => {
     }
 
     let hasAlarmProfit = false;
+
+    const offsetProfitOfStrategy = strategyGroupInfo.offsetProfitOfStrategy;
     
-    if ((0,_omex__WEBPACK_IMPORTED_MODULE_1__.isReachedToExpectedOffsetProfit)({
-      profitLossByOffsetOrdersPercent: strategyGroupInfo.offsetProfitOfStrategy.profitLossByOffsetOrdersPercent,
+    if (offsetProfitOfStrategy && (0,_omex__WEBPACK_IMPORTED_MODULE_1__.isReachedToExpectedOffsetProfit)({
+      profitLossByOffsetOrdersPercent: offsetProfitOfStrategy.profitLossByOffsetOrdersPercent,
       profitPercentOfCurrentPositionsByNearSettlementPrices,
       expectedProfit
     })) {
@@ -7116,7 +7167,7 @@ const checkAndInform = ({ strategyGroupInfoList }) => {
       });
     }
 
-    if ((0,_omex__WEBPACK_IMPORTED_MODULE_1__.isProfitEnough)({
+    if (Number.isFinite(profitPercentByBestPrices) && (0,_omex__WEBPACK_IMPORTED_MODULE_1__.isProfitEnough)({
       strategyPositions,
       totalProfitPercent: profitPercentByBestPrices,
       expectedProfit
@@ -7153,8 +7204,8 @@ try {
 
         lastDataReceivedAt = Date.now();
         strategyGroupInfoList = enrichStrategyGroupInfoListByInstrumentPrices(strategyGroupInfoList, list);
+        checkAndInform({ strategyGroupInfoList });
         renderStrategies();
-        checkAndInform({ strategyGroupInfoList })
       } catch (error) {
         notifyError(error, 'Watcher - دریافت قیمت‌ها');
       }
@@ -7190,10 +7241,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         item => item.strategyName !== strategyInfo.strategyName
       );
 
-
-
       strategyGroupInfoList.push({ ...strategyInfo });
 
+      checkAndInform({ strategyGroupInfoList });
       renderStrategies();
       sendResponse({ isAdded: true });
 
@@ -7220,6 +7270,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       });
 
+      checkAndInform({ strategyGroupInfoList });
       renderStrategies();
       sendResponse({ isAdded: true });
 
@@ -7306,6 +7357,7 @@ loadBtn.addEventListener('click', () => {
       const data = localStorage.getItem(cacheKey);
       strategyGroupInfoList =  data ? JSON.parse(data) : null;
       strategyGroupInfoList = strategyGroupInfoList.map(deserializeStrategyInfo);
+      checkAndInform({ strategyGroupInfoList });
       renderStrategies();
     } catch (error) {
       console.error('خطا در بازیابی:', error);
@@ -7509,7 +7561,7 @@ function renderStrategies() {
       </div>
 
 
-      ${profitLossByOffsetOrdersPercent!=null ? `<div >
+      ${profitLossByOffsetOrdersPercent!=null && Number.isFinite(profitLossByOffsetOrdersPercent) ? `<div >
       <label>موقعیت باز: </label>
       <span style="color:${profitLossByOffsetOrdersPercent >= 0 ? 'green' : 'red'};">${profitLossByOffsetOrdersPercent.toLocaleString('en-US', {
                     minimumFractionDigits: 0,
@@ -7517,7 +7569,7 @@ function renderStrategies() {
                 })}</span>
                 
       </div>`:``}
-      ${profitPercentByBestPrices ?`<div > 
+      ${profitPercentByBestPrices != null && Number.isFinite(profitPercentByBestPrices) ?`<div > 
         <label>موقعیت جدید: </label>
         <span style="color:${profitPercentByBestPrices >= 0 ? 'green' : 'red'};"> 
           ${profitPercentByBestPrices.toLocaleString('en-US', {

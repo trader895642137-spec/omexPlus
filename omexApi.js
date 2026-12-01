@@ -619,21 +619,39 @@ const getInstrumentInfoBySymbol2 = async (instrumentName)=>{
 }
 
 
-const deleteAllOpenOrders =async ()=>{
-
-
+const deleteAllOpenOrders = async () => {
     const openOrderList = await getTodayOpenOrders();
 
-    for (let i = 0; i < openOrderList.length; i++) {
+    // ابتدا حذف تمام سفارش‌های غیرسهامی
+    const nonStockOrders = openOrderList.filter(
+        order => order.marketType !== "Stock"
+    );
+
+    for (const { orderId, id } of nonStockOrders) {
         await new Promise(resolve => setTimeout(resolve, 10));
-        const {orderId,id}=openOrderList[i];
-        await deleteOrder({orderId,id});
+        await deleteOrder({ orderId, id });
     }
 
+    // سپس بررسی سفارش‌های سهامی
+    const stockOrders = openOrderList.filter(
+        order => order.marketType === "Stock"
+    );
 
-    return
+    if (stockOrders.length > 0) {
+        const confirmed = confirm(
+            `تعداد ${stockOrders.length} سفارش سهامی باز وجود دارد.\nآیا از حذف آن‌ها مطمئن هستید؟`
+        );
 
-}
+        if (confirmed) {
+            for (const { orderId, id } of stockOrders) {
+                await new Promise(resolve => setTimeout(resolve, 10));
+                await deleteOrder({ orderId, id });
+            }
+        }
+    }
+
+    return;
+};
 
 const formatDate = (date) => {
         const year = date.getFullYear();
@@ -1323,5 +1341,6 @@ export const OMEXApi = {
     GetBaseDerivativeInstruments,
     isAutomaticFreeETF,
     deleteGroup,
-    getOrders
+    getOrders,
+    getTodayOpenOrders
 }

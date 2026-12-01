@@ -104,6 +104,7 @@ export const getOmexTab = async () => {
 };
 
 
+
 export const simpleNotifyError = (error, context = '') => {
   console.error(`[Extension Error] ${context}`, error);
 
@@ -121,13 +122,29 @@ export const simpleNotifyError = (error, context = '') => {
     message = String(error);
   }
 
-  chrome.notifications.create(`notification-${Date.now()}`, {
+  const options = {
     type: 'basic',
-    iconUrl: 'icon.png',
+    iconUrl: chrome.runtime.getURL('icon.png'),
     title: '❌ Extension Error',
-    message: `${context ? context + ': ' : ''}${message}`.slice(0, 500),
-  });
+    message: `${context ? context + ': ' : ''}${message}`.slice(0, 500)
+  };
+
+  chrome.notifications.create(
+    `notification-${Date.now()}`,
+    options,
+    (notificationId) => {
+      const error = chrome.runtime.lastError;
+
+      if (error) {
+        console.error('[Notification API Error]', error.message);
+        return;
+      }
+
+      console.log('[Notification Created Successfully]', notificationId);
+    }
+  );
 };
+
 
 
 

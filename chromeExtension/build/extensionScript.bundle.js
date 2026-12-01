@@ -120,6 +120,7 @@ const getOmexTab = async () => {
 };
 
 
+
 const simpleNotifyError = (error, context = '') => {
   console.error(`[Extension Error] ${context}`, error);
 
@@ -137,13 +138,29 @@ const simpleNotifyError = (error, context = '') => {
     message = String(error);
   }
 
-  chrome.notifications.create(`notification-${Date.now()}`, {
+  const options = {
     type: 'basic',
-    iconUrl: 'icon.png',
+    iconUrl: chrome.runtime.getURL('icon.png'),
     title: '❌ Extension Error',
-    message: `${context ? context + ': ' : ''}${message}`.slice(0, 500),
-  });
+    message: `${context ? context + ': ' : ''}${message}`.slice(0, 500)
+  };
+
+  chrome.notifications.create(
+    `notification-${Date.now()}`,
+    options,
+    (notificationId) => {
+      const error = chrome.runtime.lastError;
+
+      if (error) {
+        console.error('[Notification API Error]', error.message);
+        return;
+      }
+
+      console.log('[Notification Created Successfully]', notificationId);
+    }
+  );
 };
+
 
 
 
@@ -296,6 +313,9 @@ document.getElementById('mainButton').addEventListener('click', () => {
     });
     chrome.runtime.sendMessage({
         type: 'START_TELLING_LOOP_PORTFOLIO_TO_FILTER'
+    });
+    chrome.runtime.sendMessage({
+        type: 'START_LONG_ORDER_MONITORING'
     });
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
