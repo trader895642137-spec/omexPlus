@@ -5229,45 +5229,23 @@ const observePriceChanges = () => {
         const config = {
             attributes: true,
             childList: true,
+            characterData: true,
             subtree: true
         };
 
         
+    
 
-        const bestOffsetOrderCallback = (mutationList) => {
-            for (const mutation of mutationList) {
-                if (mutation?.target?.innerHTML) {
-                    
-                    setTimeout(() => {
-                        calcProfitOfStrategyInformUntilNotProfit()
-                    }
-                        , 400);
-                    calcOffsetProfitOfStrategyInformUntilNotProfit();
-                }
+        const onPriceMutation = () => {
 
-            }
-        }
-            ;
+            calcProfitOfStrategyInformUntilNotProfit();
 
-        const bestOpenMoreOrderCallback = (mutationList) => {
-            for (const mutation of mutationList) {
-                if (mutation?.target?.innerHTML) {
+            calcOffsetProfitOfStrategyInformUntilNotProfit();
 
+        };
 
-                    setTimeout(() => {
-                        calcProfitOfStrategyInformUntilNotProfit()
-                    }
-                        , 400);
-                    calcOffsetProfitOfStrategyInformUntilNotProfit();
-
-                }
-
-            }
-        }
-            ;
-
-        const bestOffsetOrderObserver = new MutationObserver(bestOffsetOrderCallback);
-        const bestOpenMoreOrderObserver = new MutationObserver(bestOpenMoreOrderCallback);
+        const bestOffsetOrderObserver = new MutationObserver(onPriceMutation);
+        const bestOpenMoreOrderObserver = new MutationObserver(onPriceMutation);
 
         
 
