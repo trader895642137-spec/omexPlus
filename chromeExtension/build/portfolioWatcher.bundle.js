@@ -7299,10 +7299,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     }
     if (message.type === "calculatedAvgPriceMismatchForAllResult") {
-      console.log(message.payload);
       calculatedAvgPriceMismatchForAllResult = message.payload;
 
+      const {
+        priceMismatchIssueList = [],
+        quantityMismatchIssueList = [],
+        calculatedAverageInfoNotExists = []
+      } = message.payload;
 
+      const issueCount =
+        priceMismatchIssueList.length +
+        quantityMismatchIssueList.length;
+
+      const avgNotExistsCount = calculatedAverageInfoNotExists.length;
+
+      const summaryParts = [];
+
+      if (issueCount > 0) {
+        summaryParts.push(`مغایرت قیمت: ${priceMismatchIssueList.length} | مغایرت تعداد: ${quantityMismatchIssueList.length}`);
+      }
+
+      if (avgNotExistsCount > 0) {
+        summaryParts.push(`عدم محاسبه میانگین: ${avgNotExistsCount}`);
+      }
+
+      if (summaryParts.length === 0) {
+        summaryParts.push('بدون مغایرت');
+      }
+
+      const resultElement = document.getElementById('lastCalcAvgResult');
+
+      if (resultElement) {
+        resultElement.textContent = summaryParts.join(' | ');
+      }
     }
 
   } catch (error) {
