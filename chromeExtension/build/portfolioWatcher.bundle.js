@@ -4780,6 +4780,54 @@ const setModalHeaders = (strategyPositions)=>{
      }
 }
 
+const configureStrategyOrderModals = (strategyPositions) => {
+
+    for (const strategyPosition of strategyPositions) {
+
+        const { ordersModal, isBuy } = strategyPosition;
+
+        const buyTab = ordersModal.querySelector('client-trade-ui-tabs .-is-buy');
+        const sellTab = ordersModal.querySelector('client-trade-ui-tabs .-is-sell');
+
+        if (buyTab) {
+            buyTab.innerHTML = isBuy
+                ? 'خرید (<b>ورود</b>)'
+                : 'خرید (<b>خروج</b>)';
+        }
+
+        if (sellTab) {
+            sellTab.innerHTML = isBuy
+                ? 'فروش (<b>خروج</b>)'
+                : 'فروش (<b>ورود</b>)';
+        }
+
+        [buyTab, sellTab].forEach(tab => {
+
+            if (!tab) return;
+
+            tab.addEventListener('dblclick', () => {
+
+                const isEntry = tab === (isBuy ? buyTab : sellTab);
+
+                for (const position of strategyPositions) {
+
+                    const targetTab = isEntry
+                        ? (position.isBuy
+                            ? position.ordersModal.querySelector('client-trade-ui-tabs .-is-buy')
+                            : position.ordersModal.querySelector('client-trade-ui-tabs .-is-sell'))
+                        : (position.isBuy
+                            ? position.ordersModal.querySelector('client-trade-ui-tabs .-is-sell')
+                            : position.ordersModal.querySelector('client-trade-ui-tabs .-is-buy'));
+
+                    targetTab?.click();
+                }
+
+            });
+
+        });
+    }
+};
+
 function sendToBackground(data) {
     window.postMessage({
         source: 'OMEX_PAGE_TO_EXTENSION',
@@ -4951,6 +4999,7 @@ const Run = async (_window = window) => {
     getAndSetStrategyTitleOnUrl();
 
     setModalHeaders(strategyPositions);
+    configureStrategyOrderModals(strategyPositions);
 
 
     
@@ -7419,10 +7468,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     }
     if (message.type === "calculatedAvgPriceMismatchForAllResult") {
-      console.log(message.payload);
       calculatedAvgPriceMismatchForAllResult = message.payload;
 
+      const {
+        priceMismatchIssueList = [],
+        quantityMismatchIssueList = [],
+        calculatedAverageInfoNotExists = []
+      } = message.payload;
 
+      const issueCount =
+        priceMismatchIssueList.length +
+        quantityMismatchIssueList.length;
+
+      const avgNotExistsCount = calculatedAverageInfoNotExists.length;
+
+      const summaryParts = [];
+
+      if (issueCount > 0) {
+        summaryParts.push(`مغایرت قیمت: ${priceMismatchIssueList.length} | مغایرت تعداد: ${quantityMismatchIssueList.length}`);
+      }
+
+      if (avgNotExistsCount > 0) {
+        summaryParts.push(`عدم محاسبه میانگین: ${avgNotExistsCount}`);
+      }
+
+      if (summaryParts.length === 0) {
+        summaryParts.push('بدون مغایرت');
+      }
+
+      const resultElement = document.getElementById('lastCalcAvgResult');
+
+      if (resultElement) {
+        resultElement.textContent = summaryParts.join(' | ');
+      }
     }
 
   } catch (error) {

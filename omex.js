@@ -3528,6 +3528,54 @@ const setModalHeaders = (strategyPositions)=>{
      }
 }
 
+const configureStrategyOrderModals = (strategyPositions) => {
+
+    for (const strategyPosition of strategyPositions) {
+
+        const { ordersModal, isBuy } = strategyPosition;
+
+        const buyTab = ordersModal.querySelector('client-trade-ui-tabs .-is-buy');
+        const sellTab = ordersModal.querySelector('client-trade-ui-tabs .-is-sell');
+
+        if (buyTab) {
+            buyTab.innerHTML = isBuy
+                ? 'خرید (<b>ورود</b>)'
+                : 'خرید (<b>خروج</b>)';
+        }
+
+        if (sellTab) {
+            sellTab.innerHTML = isBuy
+                ? 'فروش (<b>خروج</b>)'
+                : 'فروش (<b>ورود</b>)';
+        }
+
+        [buyTab, sellTab].forEach(tab => {
+
+            if (!tab) return;
+
+            tab.addEventListener('dblclick', () => {
+
+                const isEntry = tab === (isBuy ? buyTab : sellTab);
+
+                for (const position of strategyPositions) {
+
+                    const targetTab = isEntry
+                        ? (position.isBuy
+                            ? position.ordersModal.querySelector('client-trade-ui-tabs .-is-buy')
+                            : position.ordersModal.querySelector('client-trade-ui-tabs .-is-sell'))
+                        : (position.isBuy
+                            ? position.ordersModal.querySelector('client-trade-ui-tabs .-is-sell')
+                            : position.ordersModal.querySelector('client-trade-ui-tabs .-is-buy'));
+
+                    targetTab?.click();
+                }
+
+            });
+
+        });
+    }
+};
+
 export function sendToBackground(data) {
     window.postMessage({
         source: 'OMEX_PAGE_TO_EXTENSION',
@@ -3699,6 +3747,7 @@ export const Run = async (_window = window) => {
     getAndSetStrategyTitleOnUrl();
 
     setModalHeaders(strategyPositions);
+    configureStrategyOrderModals(strategyPositions);
 
 
     
