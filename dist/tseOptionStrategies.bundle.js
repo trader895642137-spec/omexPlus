@@ -29575,7 +29575,7 @@ const createListFilterContetnByList=(list)=>{
         filterStrategiesByConfig({
             strategies: COVEREDStrategies,
             min_time_to_settlement: 15 * 24 * 3600000,
-            max_time_to_settlement: 40 * 24 * 3600000,
+            max_time_to_settlement: 60 * 24 * 3600000,
             customFilterFn: strategy => !(0,_common_js__WEBPACK_IMPORTED_MODULE_3__.isBuyQueue)(strategy.option.optionDetails?.stockSymbolDetails),
         }),
 
@@ -29609,7 +29609,7 @@ const createListFilterContetnByList=(list)=>{
         filterStrategiesByConfig({
             strategies: COVERED_BUY_PUT_Strategies,
             min_time_to_settlement: 15 * 24 * 3600000,
-            max_time_to_settlement: 40 * 24 * 3600000,
+            max_time_to_settlement: 60 * 24 * 3600000,
             customFilterFn: strategy => !(0,_common_js__WEBPACK_IMPORTED_MODULE_3__.isBuyQueue)(strategy.option.optionDetails?.stockSymbolDetails),
         }),
 
@@ -29647,7 +29647,7 @@ const createListFilterContetnByList=(list)=>{
                 priceType: CONSTS.PRICE_TYPE.BEST_PRICE,
                 expectedProfitPerMonth: 0.04,
                 minProfitToFilter: 0.005,
-                max_time_to_settlement: 40 * 24 * 3600000,
+                max_time_to_settlement: 60 * 24 * 3600000,
                 expectedProfitNotif: true
             }),
             customFilterFn: strategy => !(0,_common_js__WEBPACK_IMPORTED_MODULE_3__.isBuyQueue)(strategy.option.optionDetails?.stockSymbolDetails),
@@ -30407,9 +30407,9 @@ const interval = async () => {
 
     try {
 
-        const list = createList();
+        // const list = createList();
         // const list = await createList2();
-        // const list = await createBourseKalaList();
+        const list = await createBourseKalaList();
 
          
         sendToBackGround(list);

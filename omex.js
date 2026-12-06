@@ -123,8 +123,8 @@ const stopPropagationForDraggingModal = (e)=>{
 const stopDraggingWrongOfOrdersModals =()=>{
 
     strategyPositions.forEach(strategyPosition => {
-        strategyPosition.ordersModal.querySelector('client-instrument-favorites-item-main')?.removeEventListener("mousedown", stopPropagationForDraggingModal);
-        strategyPosition.ordersModal.querySelector('client-instrument-favorites-item-main')?.addEventListener("mousedown", stopPropagationForDraggingModal);
+        strategyPosition.ordersModal.querySelector('client-instrument-favorites-item-main,client-cmd-contract-card main>section')?.removeEventListener("mousedown", stopPropagationForDraggingModal);
+        strategyPosition.ordersModal.querySelector('client-instrument-favorites-item-main,client-cmd-contract-card main>section')?.addEventListener("mousedown", stopPropagationForDraggingModal);
     });
 
 }
@@ -2010,8 +2010,8 @@ const observeMyOrderInOrdersModal = () => {
         }
             ;
 
-        const firstBuyRow = strategyPositionObj.ordersModal.querySelector('client-instrument-price-position-row[orderside="Buy"]');
-        const firstSellRow = strategyPositionObj.ordersModal.querySelector('client-instrument-price-position-row[orderside="Sell"]');
+        const firstBuyRow = strategyPositionObj.ordersModal.querySelector('client-instrument-price-position-row[orderside="Buy"],client-cmd-price-position-row[orderside="Buy"]');
+        const firstSellRow = strategyPositionObj.ordersModal.querySelector('client-instrument-price-position-row[orderside="Sell"],client-cmd-price-position-row[orderside="Sell"]');
 
         const firstBuyRowChangeObserver = new MutationObserver(rowChangeCBFactory({
             isBuy: true
@@ -2584,7 +2584,9 @@ const injectStyles = () => {
     const css = `
         
             section.-is-frontView.-is-sell client-instrument-best-limit-ui-option .-is-sell ,
-            section.-is-frontView.-is-buy client-instrument-best-limit-ui-option .-is-buy {
+            section.-is-frontView.-is-sell client-cmd-contract-card-best-limit .-is-sell ,
+            section.-is-frontView.-is-buy client-instrument-best-limit-ui-option .-is-buy,
+            section.-is-frontView.-is-buy client-cmd-contract-card-best-limit .-is-buy {
                 opacity: 0.5 !important;
             }
 
@@ -2631,7 +2633,7 @@ const injectStyles = () => {
             }
 
 
-            client-instrument-price-position-row .-is-price .-is-clickable {
+            client-cmd-price-position-row .-is-price .-is-clickable ,client-instrument-price-position-row .-is-price .-is-clickable {
                 width: 100%;
             }
 
@@ -2640,11 +2642,11 @@ const injectStyles = () => {
             }
 
 
-            client-instrument-price-position-row[orderside="Buy"] {
+            client-cmd-price-position-row[orderside="Buy"] , client-instrument-price-position-row[orderside="Buy"] {
                 background-color: rgb(160 ,218, 181,.6) !important
             }
 
-            client-instrument-price-position-row[orderside="Sell"] {
+            client-cmd-price-position-row[orderside="Sell"] , client-instrument-price-position-row[orderside="Sell"] {
                 background-color: rgba(250, 174, 180, 0.6) !important
             }
 
@@ -2718,10 +2720,10 @@ const injectStyles = () => {
             .current-position-quantity-unbalance-error{
                 border-bottom: 2px solid red !important;
             }
-            client-option-instruments-favorites-item-header{
+            client-option-instruments-favorites-item-header,client-cmd-contract-card-header{
                 background-color: #34396d !important;
             }
-            client-option-instruments-favorites-item-header main{
+            client-option-instruments-favorites-item-header main, client-cmd-contract-card-header main{
                 color: yellow !important;;
             }
 
