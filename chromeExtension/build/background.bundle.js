@@ -320,7 +320,7 @@ chrome.runtime.onConnect.addListener((port) => {
     senderPort = port;
     
     port.onMessage.addListener((data) => {
-      console.log("داده از فرستنده:", data);
+      console.log("داده از فرستنده:");
       
       // ارسال به همه گیرنده‌ها
       receiverPorts.forEach(receiverPort => {
