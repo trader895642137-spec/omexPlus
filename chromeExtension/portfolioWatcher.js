@@ -713,6 +713,14 @@ function renderStrategies() {
     const box = document.createElement('div');
     box.className = 'strategy-box';
 
+    const unmatchedPositions = strategyGroupInfo.strategyPositions.filter(
+      position => position._watcherPriceMatched === false
+    );
+
+    if (unmatchedPositions.length) {
+      box.classList.add('has-unmatched-price');
+    }
+
     
 
     const profitPercentByBestPrices = strategyGroupInfo?.openPositionProfitInfo?.profitPercentByBestPrices?.defaultQueue;
@@ -728,6 +736,17 @@ function renderStrategies() {
 
     box.innerHTML = `
       <h4 class="title">${strategyGroupInfo?.strategyName}</h4>
+
+      ${unmatchedPositions.length ? `
+    <div class="unmatched-price-warning">
+        ⚠️ عدم تطابق قیمت (${unmatchedPositions.length})
+        <div class="unmatched-price-list">
+            ${unmatchedPositions.map(position => `
+                <div>${position.instrumentName}</div>
+            `).join('')}
+        </div>
+    </div>
+` : ''}
 
 
       <div >
