@@ -22919,7 +22919,7 @@ const createAndCalcBUS_BES_Strategy = ({ buyingCall, sellingCall, buyingPut, sel
         (0,_common_js__WEBPACK_IMPORTED_MODULE_3__.hasGreaterRatio)({
             num1: callTotalPrice,
             num2: putTotalPrice,
-            properRatio: 25
+            properRatio: 15
         })
     ) {
         return null
