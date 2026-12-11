@@ -2429,6 +2429,7 @@ const calcSyntheticCoveredCallStrategies = (list,
                     const breakeven = breakevenList[0];
 
 
+                    if(!breakeven) return _allPossibleStrategies
                     if(!sellingCall?.optionDetails?.stockSymbolDetails?.last) return _allPossibleStrategies
 
 
