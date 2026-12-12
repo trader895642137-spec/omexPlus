@@ -11916,9 +11916,9 @@ const createListFilterContetnByList=(list)=>{
 
         if (settlementTimeDiff < generalConfig.max_time_to_settlement) {
             filteredList.push(filteredItem);
-        } else {
-            longTermFilteredList.push(filteredItem);
+            
         }
+        longTermFilteredList.push(filteredItem);
     }
 
     const optionsGroupedByStock = Object.groupBy(
@@ -12967,7 +12967,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BUCS_COLLAR_Strategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -14520,8 +14519,8 @@ const interval = async () => {
 
     try {
 
-        const list = createList();
-        // const list = await createList2();
+        // const list = createList();
+        const list = await createList2();
         // const list = await createBourseKalaList();
 
          
@@ -14566,10 +14565,12 @@ const interval = async () => {
             tag: `interval_issue`
         });
         
+    } finally {
+        setTimeout(interval, 2000)
     }
     
 
-    setTimeout(interval, 2000)
+    
 }
 
 let newTabList =[];
