@@ -4,7 +4,7 @@ import './hookFetch.js'
 import './desktopNotificationCheck.js'
 
 
-import { COMMISSION_FACTOR,isTaxFree,getCommissionFactor,mainTotalOffsetGainCalculator,getNearSettlementPrice,totalCostCalculator as totalCostCalculatorCommon, hasGreaterRatio, calculateOptionMargin, settlementProfitCalculator, settlementGainCalculator, showNotification, someOfNokoolGainCalculator, isHourMinGreaterThan, profitPercentCalculator, ETF_LIST, isBuyQueue } from './common.js';
+import { COMMISSION_FACTOR,isTaxFree,getCommissionFactor,mainTotalOffsetGainCalculator,getNearSettlementPrice,totalCostCalculator as totalCostCalculatorCommon, hasGreaterRatio, calculateOptionMargin, settlementProfitCalculator, settlementGainCalculator, showNotification, someOfNokoolGainCalculator, isHourMinGreaterThan, profitPercentCalculator, ETF_LIST, isBuyQueue, findClosestPrice } from './common.js';
 import { findBreakevenList } from './findBreakevens.js';
 import { generateObjConfigByText, isStrategyIgnored } from './ignoreRule.js';
 import { getListOfTradedAssetsFromTSETMC } from './tsetmcService.js';
@@ -9653,7 +9653,11 @@ const calcBUCS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
                 })
             });
 
-            const breakeven = breakevenList[0];
+
+            const breakeven = findClosestPrice(
+                breakevenList,
+                sellingPut.optionDetails.stockSymbolDetails.last
+            );
 
 
 

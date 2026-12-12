@@ -18,6 +18,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   calculateOptionMargin: () => (/* binding */ calculateOptionMargin),
 /* harmony export */   configs: () => (/* binding */ configs),
 /* harmony export */   createDeferredPromise: () => (/* binding */ createDeferredPromise),
+/* harmony export */   findClosestPrice: () => (/* binding */ findClosestPrice),
 /* harmony export */   getCommissionFactor: () => (/* binding */ getCommissionFactor),
 /* harmony export */   getNearSettlementPrice: () => (/* binding */ getNearSettlementPrice),
 /* harmony export */   getReservedMarginOfEstimationQuantity: () => (/* binding */ getReservedMarginOfEstimationQuantity),
@@ -1222,6 +1223,18 @@ const calculateExerciseCost = ({
 
     return total;
 };
+
+
+
+const findClosestPrice = (priceList, targetPrice) =>{
+    if (!priceList?.length) return null;
+
+    return priceList.reduce((closest, current) =>
+        Math.abs(current - targetPrice) < Math.abs(closest - targetPrice)
+            ? current
+            : closest
+    );
+}
 
 /***/ }),
 /* 2 */

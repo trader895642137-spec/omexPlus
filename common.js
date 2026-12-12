@@ -1179,3 +1179,15 @@ export const calculateExerciseCost = ({
 
     return total;
 };
+
+
+
+export const findClosestPrice = (priceList, targetPrice) =>{
+    if (!priceList?.length) return null;
+
+    return priceList.reduce((closest, current) =>
+        Math.abs(current - targetPrice) < Math.abs(closest - targetPrice)
+            ? current
+            : closest
+    );
+}
