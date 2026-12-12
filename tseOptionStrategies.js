@@ -10660,7 +10660,10 @@ const calcBUPS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
                 })
             });
 
-            const breakeven = breakevenList[0];
+            const breakeven = findClosestPrice(
+                breakevenList,
+                sellingPut.optionDetails.stockSymbolDetails.last
+            );
 
 
 
