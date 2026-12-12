@@ -14,6 +14,7 @@ import {
     initSyntheticMarketMonitor
 } from "./synthetic-market-monitor.js";
 import { getListOfTradedKalaAssetsFromOmex } from './omexKalaService.js';
+import { getListOfTradedAssetsFromOLD_TSETMC } from './oldTsetmcService.js';
 
 
 
@@ -14166,8 +14167,10 @@ const createList = ()=>{
 }
 
 const createList2 = async ()=>{
-    // return normalizeAssets(await getAssetsFromTadbirService());
     return normalizeAssets(await getAssetsFromTSETMCService());
+}
+const createList3 = async ()=>{
+    return normalizeAssets(await getAssetsFromOLD_TSETMCService());
 }
 const createBourseKalaList = async ()=>{
     // return normalizeAssets(await getAssetsFromTadbirService());
@@ -14235,6 +14238,28 @@ async function getAssetsFromTSETMCService() {
             bestBuy: bestLimit.pmd,
             bestSell: bestLimit.pmo,
             bestSellQ: bestLimit.qmo,
+        };
+    });
+}
+
+async function getAssetsFromOLD_TSETMCService() {
+    const assets = await getListOfTradedAssetsFromOLD_TSETMC();
+
+    return (assets || []).map(asset => {
+        const bestLimit = asset.blDs?.[0] || {};
+
+        return {
+            symbol: asset.lva,
+            name: asset.lvc,
+            quantityOfTrades: asset.ztt,
+            vol: asset.qtc,
+            beforeTodayPrice: asset.py,
+            last: asset.pdv,
+            close: asset.pcl,
+            bestBuyQ: bestLimit.qmd,
+            bestBuy: bestLimit.pmd,
+            bestSell: bestLimit.pmo,
+            bestSellQ: bestLimit.qmo
         };
     });
 }
@@ -14522,7 +14547,8 @@ const interval = async () => {
     try {
 
         // const list = createList();
-        const list = await createList2();
+        // const list = await createList2();
+        const list = await createList3();
         // const list = await createBourseKalaList();
 
          
