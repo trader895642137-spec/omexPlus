@@ -13132,7 +13132,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
@@ -13145,7 +13145,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),

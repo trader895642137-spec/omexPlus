@@ -13590,7 +13590,7 @@ __webpack_require__.r(__webpack_exports__);
 
                     (0,_common__WEBPACK_IMPORTED_MODULE_0__.showNotification)({
                         title: 'مشکل ریکویست',
-                        body: args[0],
+                        // body: args[0],
                         tag: `request_issue`
                     });
                 }
@@ -13598,7 +13598,7 @@ __webpack_require__.r(__webpack_exports__);
             } catch (err) {
                 (0,_common__WEBPACK_IMPORTED_MODULE_0__.showNotification)({
                     title: 'مشکل ریکویست',
-                    body: args[0],
+                    // body: args[0],
                     tag: `request_issue`
                 });
                 throw err;
@@ -28909,7 +28909,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
@@ -28922,7 +28922,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
