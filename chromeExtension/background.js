@@ -1,6 +1,6 @@
 import { getOmexTab, getPortfolioOptionList, sendMessageToFilter, simpleNotifyError, takeScreenshot, tellPortfolioOptionsToFilter } from "./background.utils";
 
-
+import "./modules/notification-manager/index.js";
 const childPortsByTab = new Map();
 
 // نگهداری پورت‌های باز
