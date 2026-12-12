@@ -12904,7 +12904,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BUPS_COLLARStrategies,
             expectedProfitPerMonth: 0.06,
             min_time_to_settlement: 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13020,7 +13019,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BEPS_COLLARStrategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13073,7 +13071,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BECS_COLLAR_Strategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13491,7 +13488,6 @@ const createListFilterContetnByList=(list)=>{
             expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.06,
             min_time_to_settlement : 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13522,7 +13518,6 @@ const createListFilterContetnByList=(list)=>{
             expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.06,
             min_time_to_settlement : 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
