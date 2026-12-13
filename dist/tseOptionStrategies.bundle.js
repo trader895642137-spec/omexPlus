@@ -13841,7 +13841,16 @@ const CONFIG_TYPE_EXPANSIONS = {
             type: 'COVERED_BUY_PUT'
         },
         {
-            type: 'COVERED_COLLAR'
+            type: 'COVERED_COLLAR',
+            modify: config => ({
+                ...config,
+                breakeven: config.breakeven
+                    ? {
+                        ...config.breakeven,
+                        max: config.breakeven.max * 1.04,
+                    }
+                    : null,
+            }),
         },
         { type: 'BECS_Ratio' },
         { type: 'BESRatio_BUCS' },
