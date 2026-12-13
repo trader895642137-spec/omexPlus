@@ -366,39 +366,79 @@ const checkAndInform = ({ strategyGroupInfoList }) => {
 
 
 let strategyGroupInfoList = [];
-try {
-    const port = chrome.runtime.connect({ name: "receiver" });
 
-    port.onMessage.addListener(({list}) =>{
+let receiverPort = null;
+let reconnectTimer = null;
+let reconnectDelay = 1000;
 
-      try {
+const MAX_RECONNECT_DELAY = 30000;
 
-        lastDataReceivedAt = Date.now();
-        strategyGroupInfoList = enrichStrategyGroupInfoListByInstrumentPrices(strategyGroupInfoList, list);
-        checkAndInform({ strategyGroupInfoList });
-        renderStrategies();
-      } catch (error) {
-        notifyError(error, 'Watcher - دریافت قیمت‌ها');
-      }
+const scheduleReconnect = () => {
+    if (reconnectTimer) return;
 
-    } );
+    reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connectToBackground();
+    }, reconnectDelay);
 
-    setInterval(() => {
+    reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
+};
 
-        const elapsed = Date.now() - lastDataReceivedAt;
+const connectToBackground = () => {
+    if (receiverPort) return;
 
-        if (elapsed > DATA_TIMEOUT ) {
-            
-            notifyError(new Error(), `دریافت قیمت‌ها بیش از ${DATA_TIMEOUT / 1000} ثانیه متوقف شده`);
-        }
+    try {
+        const port = chrome.runtime.connect({ name: "receiver" });
+        receiverPort = port;
 
-    }, 5000);
+        port.onMessage.addListener(({ list }) => {
+            try {
+                lastDataReceivedAt = Date.now();
+                reconnectDelay = 1000;
 
+                strategyGroupInfoList =
+                    enrichStrategyGroupInfoListByInstrumentPrices(
+                        strategyGroupInfoList,
+                        list
+                    );
 
-} catch(err) {
-    console.error("Cannot connect to background:", err);
-     notifyError(err, 'Cannot connect to background');
-}
+                checkAndInform({ strategyGroupInfoList });
+                renderStrategies();
+
+            } catch (error) {
+                notifyError(error, 'Watcher - دریافت قیمت‌ها');
+            }
+        });
+
+        port.onDisconnect.addListener(() => {
+            if (receiverPort !== port) return;
+
+            receiverPort = null;
+
+            console.warn('[WATCHER] اتصال به Background قطع شد.');
+
+            scheduleReconnect();
+        });
+
+    } catch (error) {
+        receiverPort = null;
+        notifyError(error, 'Watcher - اتصال به Background');
+        scheduleReconnect();
+    }
+};
+
+connectToBackground();
+
+setInterval(() => {
+    const elapsed = Date.now() - lastDataReceivedAt;
+
+    if (elapsed > DATA_TIMEOUT) {
+        notifyError(
+            new Error(),
+            `دریافت قیمت‌ها بیش از ${DATA_TIMEOUT / 1000} ثانیه متوقف شده`
+        );
+    }
+}, 5000);
 
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
