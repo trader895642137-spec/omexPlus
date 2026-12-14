@@ -196,11 +196,16 @@ let generalConfig = {
 
 
 
-const isProfitEnough = ({ strategy, profitPercent }) => {
+const isProfitEnough = ({ strategy, profitPercent, profitPercentAtSettlement }) => {
 
     if (strategy.isProfitEnough) return true;
 
-    if (profitPercent < 0) return false;
+    profitPercent = Math.max(
+        ...[profitPercent, profitPercentAtSettlement]
+            .filter(Number.isFinite)
+    );
+
+    if (!Number.isFinite(profitPercent) || profitPercent < 0) return false;
 
     if (
         profitPercent <
@@ -304,52 +309,57 @@ const showNotificationForOpportunities = (opportunities) => {
 
 
 
-const checkProfitsAnNotif = ({sortedStrategies}) => {
+const checkProfitsAnNotif = ({ sortedStrategies }) => {
 
-    if(isSilentModeActive){
-        return 
+    if (isSilentModeActive) {
+        return;
     }
 
-    const foundStrategy = sortedStrategies.find(strategy => strategy.expectedProfitNotif && strategy.profitPercent > 0);
-
-    if (!foundStrategy)
-        return
-
-    const filterSymbolList = getFilterSymbols();
-
-    const ignoreStrategyList = getIgnoreStrategyNames();
-
-
-    
-    
-    const opportunities = sortedStrategies.filter(strategy => {
-         if (!strategy.expectedProfitNotif)
-            return
-
-        if (tempIgnoredNotifList.find(_strategyName => _strategyName === strategy.name))
-            return
-        if (strategy.profitPercent <= 0)
-            return
-        if (filterSymbolList.length && !filterSymbolList.find(filteredSymbol => strategy.name.includes(filteredSymbol)))
-            return
-
-        
-        if (isStrategyIgnored(strategy,ignoreStrategyList))
-            return false
-        return true
-    }
+    const getMaxProfitPercent = strategy => Math.max(
+        Number.isFinite(strategy.profitPercent) ? strategy.profitPercent : -Infinity,
+        Number.isFinite(strategy.profitPercentAtSettlement) ? strategy.profitPercentAtSettlement : -Infinity
     );
 
-    if (!opportunities.length)
-        return
+    const foundStrategy = sortedStrategies.find(strategy =>
+        strategy.expectedProfitNotif && getMaxProfitPercent(strategy) > 0
+    );
 
+    if (!foundStrategy)
+        return;
+
+    const filterSymbolList = getFilterSymbols();
+    const ignoreStrategyList = getIgnoreStrategyNames();
+
+    const opportunities = sortedStrategies.filter(strategy => {
+
+        if (!strategy.expectedProfitNotif)
+            return false;
+
+        if (tempIgnoredNotifList.includes(strategy.name))
+            return false;
+
+        const profitPercent = getMaxProfitPercent(strategy);
+
+        if (profitPercent <= 0)
+            return false;
+
+        if (filterSymbolList.length &&
+            !filterSymbolList.some(filteredSymbol => strategy.name.includes(filteredSymbol)))
+            return false;
+
+        if (isStrategyIgnored(strategy, ignoreStrategyList))
+            return false;
+
+        return true;
+    });
+
+    if (!opportunities.length)
+        return;
 
     notifiedStrategyList = [].concat(opportunities);
 
     showNotificationForOpportunities(opportunities);
-
-
-}
+};
 
 
 
@@ -7071,7 +7081,12 @@ const calcBECSStrategies = (list, {priceType, expectedProfitPerMonth, settlement
                         {
                             costWithSign:totalCost, 
                             gainWithSign: calcOffsetGainOfPositions({strategyPositions, stockPrice:offsetPrice})
-                        }) / 100
+                        }) / 100;
+
+
+                    const settlementGain = settlementGainCalculator({ strategyPositions, stockPrice: option.optionDetails?.stockSymbolDetails?.close })
+                    const profitAtSettlement = totalCost + settlementGain;
+                    const profitPercentAtSettlement = profitAtSettlement / Math.abs(totalCost);
 
 
                     const strategyObj = {
@@ -7089,6 +7104,7 @@ const calcBECSStrategies = (list, {priceType, expectedProfitPerMonth, settlement
                         stockPriceToSarBeSarPercent,
                         breakeven,
                         profitLossRatio,
+                        profitPercentAtSettlement,
                         isWholeProfitable: (profitPercent>0 && !breakeven),
                         name: createStrategyName([option, _option]),
                         profitPercent
@@ -13945,7 +13961,10 @@ const createListFilterContetnByList=(list)=>{
     const ignoreStrategyList = getIgnoreStrategyNames();
 
     let allStrategyListObject = strategyMapList.map(({ strategyName,strategyDirection,allStrategies, htmlTitle, expectedProfitNotif }) => {
-        let filteredStrategies = allStrategies.filter(strategy => isProfitEnough({ strategy, profitPercent: strategy.profitPercent }));
+       
+        let filteredStrategies = allStrategies.filter(strategy => {
+            return isProfitEnough({ strategy, profitPercent: strategy.profitPercent , profitPercentAtSettlement:strategy.profitPercentAtSettlement });
+        });
         
 
         filteredStrategies = filteredStrategies.filter(strategy => {
