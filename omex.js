@@ -2250,24 +2250,44 @@ const observePriceChanges = () => {
 }
 
 
-export const isProfitEnough = ({ strategyPositions, totalProfitPercent, daysLeftToSettlement,expectedProfit }) => {
+export const isProfitEnough = ({
+    strategyPositions,
+    totalProfitPercent,
+    daysLeftToSettlement,
+    expectedProfit,
+    settlementProfitByBestPrices
+}) => {
+
+    const profitPercent = Math.max(
+        ...[totalProfitPercent, settlementProfitByBestPrices]
+            .filter(v => typeof v === 'number' && Number.isFinite(v))
+    );
+
+    if (!Number.isFinite(profitPercent)) return false;
+
     if (typeof daysLeftToSettlement !== 'number' || Number.isNaN(daysLeftToSettlement)) {
         daysLeftToSettlement = strategyPositions.find(sp => {
-            sp.daysLeftToSettlement = sp.getDaysLeftToSettlement()
-            return (typeof sp.daysLeftToSettlement === 'number' && !Number.isNaN(sp.daysLeftToSettlement))
+            sp.daysLeftToSettlement = sp.getDaysLeftToSettlement();
+            return Number.isFinite(sp.daysLeftToSettlement);
         })?.daysLeftToSettlement ?? defaultDaysLeftToSettlement;
     }
 
-    daysLeftToSettlement = daysLeftToSettlement>=1 ? daysLeftToSettlement : 1;
+    daysLeftToSettlement = daysLeftToSettlement >= 1 ? daysLeftToSettlement : 1;
 
-    const percentPerDay = Math.pow((1 + (totalProfitPercent / 100)), 1 / daysLeftToSettlement);
+    const percentPerDay = Math.pow((1 + (profitPercent / 100)), 1 / daysLeftToSettlement);
     const percentPerMonth = Math.pow(percentPerDay, 30);
+
     if (expectedProfit?.strategy) {
-        return totalProfitPercent > expectedProfit?.strategy
+        return profitPercent > expectedProfit.strategy;
     }
-    if (!percentPerMonth || !totalProfitPercent || totalProfitPercent <= expectedProfit.minExpectedProfitOfStrategy) return
-    return percentPerMonth >= expectedProfit.expectedProfitPerMonth
-}
+
+    if (!Number.isFinite(percentPerMonth) ||
+        profitPercent <= expectedProfit.minExpectedProfitOfStrategy) {
+        return false;
+    }
+
+    return percentPerMonth >= expectedProfit.expectedProfitPerMonth;
+};
 
 
 const informForExpectedProfitOnStrategy = ({ _strategyPositions, profitPercentByBestPrices, profitPercentByInsertedPrices,settlementProfitByBestPrices,settlementProfitByInsertedPrices }) => {
@@ -2342,7 +2362,7 @@ const informForExpectedProfitOnStrategy = ({ _strategyPositions, profitPercentBy
 
 
     let isProfitGood=false;
-    if (isProfitEnough({strategyPositions:_strategyPositions, totalProfitPercent: profitPercentByBestPrices.defaultQueue, daysLeftToSettlement,expectedProfit})) {
+    if (isProfitEnough({strategyPositions:_strategyPositions, totalProfitPercent: profitPercentByBestPrices.defaultQueue, daysLeftToSettlement,expectedProfit,settlementProfitByBestPrices})) {
 
         isProfitGood =true;
         informExtremeOrderPrice(_strategyPositions, 'openMore');
