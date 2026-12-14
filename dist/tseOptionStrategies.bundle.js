@@ -18,6 +18,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   calculateOptionMargin: () => (/* binding */ calculateOptionMargin),
 /* harmony export */   configs: () => (/* binding */ configs),
 /* harmony export */   createDeferredPromise: () => (/* binding */ createDeferredPromise),
+/* harmony export */   findClosestPrice: () => (/* binding */ findClosestPrice),
 /* harmony export */   getCommissionFactor: () => (/* binding */ getCommissionFactor),
 /* harmony export */   getNearSettlementPrice: () => (/* binding */ getNearSettlementPrice),
 /* harmony export */   getReservedMarginOfEstimationQuantity: () => (/* binding */ getReservedMarginOfEstimationQuantity),
@@ -1222,6 +1223,18 @@ const calculateExerciseCost = ({
 
     return total;
 };
+
+
+
+const findClosestPrice = (priceList, targetPrice) =>{
+    if (!priceList?.length) return null;
+
+    return priceList.reduce((closest, current) =>
+        Math.abs(current - targetPrice) < Math.abs(closest - targetPrice)
+            ? current
+            : closest
+    );
+}
 
 /***/ }),
 /* 2 */,
@@ -13577,7 +13590,7 @@ __webpack_require__.r(__webpack_exports__);
 
                     (0,_common__WEBPACK_IMPORTED_MODULE_0__.showNotification)({
                         title: 'مشکل ریکویست',
-                        body: args[0],
+                        // body: args[0],
                         tag: `request_issue`
                     });
                 }
@@ -13585,7 +13598,7 @@ __webpack_require__.r(__webpack_exports__);
             } catch (err) {
                 (0,_common__WEBPACK_IMPORTED_MODULE_0__.showNotification)({
                     title: 'مشکل ریکویست',
-                    body: args[0],
+                    // body: args[0],
                     tag: `request_issue`
                 });
                 throw err;
@@ -13828,7 +13841,16 @@ const CONFIG_TYPE_EXPANSIONS = {
             type: 'COVERED_BUY_PUT'
         },
         {
-            type: 'COVERED_COLLAR'
+            type: 'COVERED_COLLAR',
+            modify: config => ({
+                ...config,
+                breakeven: config.breakeven
+                    ? {
+                        ...config.breakeven,
+                        max: config.breakeven.max * 1.04,
+                    }
+                    : null,
+            }),
         },
         { type: 'BECS_Ratio' },
         { type: 'BESRatio_BUCS' },
@@ -14493,10 +14515,12 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   getListOfTradedAssetsFromTSETMC: () => (/* binding */ getListOfTradedAssetsFromTSETMC)
 /* harmony export */ });
+
 const TSETMC_BASE_URL =
     'https://cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch';
 
-// تمام این متغیرها خصوصی و مختص همین ماژول هستند
+const REQUEST_TIMEOUT_MS = 4000;
+
 const assetsCache = new Map();
 
 let currentHEven = 0;
@@ -14507,82 +14531,123 @@ let pendingRequest = null;
 
 const getListOfTradedAssetsFromTSETMC = async () => {
 
+    // جلوگیری از درخواست‌های هم‌زمان تکراری
     if (pendingRequest) {
         return pendingRequest;
     }
 
-    pendingRequest = (async () => {
+    const request = (async () => {
 
-        const params = new URLSearchParams({
-            market: '0',
-            industrialGroup: '',
-            'paperTypes[0]': '1',
-            'paperTypes[1]': '2',
-            'paperTypes[2]': '3',
-            'paperTypes[3]': '4',
-            'paperTypes[4]': '5',
-            'paperTypes[5]': '6',
-            'paperTypes[6]': '7',
-            'paperTypes[7]': '8',
-            'paperTypes[8]': '9',
-            showTraded: 'false',
-            withBestLimits: 'true',
-            hEven: String(currentHEven),
-            RefID: String(currentRefID)
-        });
+        const controller = new AbortController();
 
-        const response = await fetch(
-            `${TSETMC_BASE_URL}?${params.toString()}`
-        );
+        const timeoutId = setTimeout(() => {
+            console.warn('TSETMC request timeout - aborting request');
+            controller.abort();
+        }, REQUEST_TIMEOUT_MS);
 
-        if (!response.ok) {
-            throw new Error('خطا در دریافت اطلاعات TSETMC');
-        }
+        try {
 
-        const data = await response.json();
+            const params = new URLSearchParams({
+                market: '0',
+                industrialGroup: '',
+                'paperTypes[0]': '1',
+                'paperTypes[1]': '2',
+                'paperTypes[2]': '3',
+                'paperTypes[3]': '4',
+                'paperTypes[4]': '5',
+                'paperTypes[5]': '6',
+                'paperTypes[6]': '7',
+                'paperTypes[7]': '8',
+                'paperTypes[8]': '9',
+                showTraded: 'false',
+                withBestLimits: 'true',
+                hEven: String(currentHEven),
+                RefID: String(currentRefID)
+            });
 
-        if (!Array.isArray(data.marketwatch)) {
-            throw new Error('ساختار پاسخ TSETMC معتبر نیست');
-        }
+            const url = `${TSETMC_BASE_URL}?${params.toString()}`;
 
-        let maxHEven = currentHEven;
-        let maxRefID = currentRefID;
+            
 
-        for (const asset of data.marketwatch) {
+            const response = await fetch(url, {
+                signal: controller.signal,
+                cache: 'no-store'
+            });
 
-            maxHEven = Math.max(
-                maxHEven,
-                Number(asset.hEven) || 0
-            );
-
-            for (const order of asset.blDs || []) {
-                maxRefID = Math.max(
-                    maxRefID,
-                    Number(order.rid) || 0
+            if (!response.ok) {
+                throw new Error(
+                    `TSETMC HTTP error: ${response.status}`
                 );
             }
 
-            const previousAsset = assetsCache.get(asset.insCode) || {};
+            const data = await response.json();
 
-            assetsCache.set(asset.insCode, {
-                ...previousAsset,
-                ...asset
-            });
+            if (!Array.isArray(data.marketwatch)) {
+                throw new Error('ساختار پاسخ TSETMC معتبر نیست');
+            }
+
+            let maxHEven = currentHEven;
+            let maxRefID = currentRefID;
+
+            for (const asset of data.marketwatch) {
+
+                maxHEven = Math.max(
+                    maxHEven,
+                    Number(asset.hEven) || 0
+                );
+
+                for (const order of asset.blDs || []) {
+                    maxRefID = Math.max(
+                        maxRefID,
+                        Number(order.rid) || 0
+                    );
+                }
+
+                const previousAsset =
+                    assetsCache.get(asset.insCode) || {};
+
+                assetsCache.set(asset.insCode, {
+                    ...previousAsset,
+                    ...asset
+                });
+            }
+
+            currentHEven = maxHEven;
+            currentRefID = maxRefID;
+
+           
+
+            return Array.from(assetsCache.values());
+
+        } catch (error) {
+
+            if (controller.signal.aborted) {
+                throw new Error(
+                    `TSETMC request aborted after ${REQUEST_TIMEOUT_MS}ms`
+                );
+            }
+
+            throw error;
+
+        } finally {
+            clearTimeout(timeoutId);
         }
-
-        currentHEven = maxHEven;
-        currentRefID = maxRefID;
-
-        return Array.from(assetsCache.values());
 
     })();
 
+    pendingRequest = request;
+
     try {
-        return await pendingRequest;
+        return await request;
     } finally {
-        pendingRequest = null;
+
+        // فقط همان درخواست را آزاد کن
+        if (pendingRequest === request) {
+            pendingRequest = null;
+        }
     }
 };
+
 
 /***/ }),
 /* 13 */
@@ -15806,6 +15871,458 @@ const getListOfTradedKalaAssetsFromOmex = async () => {
     });
 };
 
+/***/ }),
+/* 15 */
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+__webpack_require__.r(__webpack_exports__);
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   TsetmcMarketWatchService: () => (/* binding */ TsetmcMarketWatchService),
+/* harmony export */   getListOfTradedAssetsFromOLD_TSETMC: () => (/* binding */ getListOfTradedAssetsFromOLD_TSETMC),
+/* harmony export */   getTSETMCMarketWatchStatus: () => (/* binding */ getTSETMCMarketWatchStatus),
+/* harmony export */   resetTSETMCMarketWatch: () => (/* binding */ resetTSETMCMarketWatch)
+/* harmony export */ });
+
+/*
+ * TSETMC legacy MarketWatch client
+ *
+ * Usage:
+ *   import { getListOfTradedAssetsFromOLD_TSETMC } from './tsetmcMarketWatchService.js';
+ *
+ *   const assets = await getListOfTradedAssetsFromOLD_TSETMC();
+ *
+ * Returns the same raw shape expected by the existing getAssetsFromTSETMCService:
+ *   lva, lvc, ztt, qtc, py, pdv, pcl, blDs[{ qmd, pmd, pmo, qmo }]
+ *
+ * The service keeps an in-memory snapshot. First call uses MarketWatchInit;
+ * subsequent calls use MarketWatchPlus and merge incremental changes.
+ */
+
+const BASE_URL = 'https://old.tsetmc.com/tsev2/data/';
+const INIT_URL = `${BASE_URL}MarketWatchInit.aspx?h=0&r=0`;
+const PLUS_URL = `${BASE_URL}MarketWatchPlus.aspx`;
+
+const DEFAULT_OPTIONS = {
+    timeout: 15000,
+    headers: {
+        Referer: 'https://www.tsetmc.com/',
+    },
+};
+
+const PRICE_COLUMNS = [
+    'insCode', 'isin', 'l18', 'l30', 'heven',
+    'pf', 'pc', 'pl', 'tno', 'tvol', 'tval',
+    'pmin', 'pmax', 'py', 'eps', 'bvol',
+    'visitcount', 'flow', 'cs', 'tmax', 'tmin',
+    'z', 'yval', 'predtran', 'buyop', 'cgrvalcot',
+];
+
+const PRICE_UPDATE_COLUMNS = [
+    'insCode', 'heven', 'pf', 'pc', 'pl',
+    'tno', 'tvol', 'tval', 'pmin', 'pmax',
+];
+
+const BEST_LIMIT_COLUMNS = [
+    'insCode', 'number', 'zo', 'zd',
+    'pd', 'po', 'qd', 'qo',
+];
+
+const toNumber = value => {
+    if (value === '' || value == null) return null;
+    const result = Number(value);
+    return Number.isFinite(result) ? result : null;
+};
+
+function parseCsvRow(row, columns) {
+    const values = row.split(',');
+    if (values.length !== columns.length) return null;
+
+    return Object.fromEntries(
+        columns.map((column, index) => [column, values[index] ?? ''])
+    );
+}
+
+function parseRows(raw, columns) {
+    if (!raw) return [];
+
+    return raw
+        .split(';')
+        .filter(Boolean)
+        .map(row => parseCsvRow(row, columns))
+        .filter(Boolean);
+}
+
+function parseResponse(raw) {
+    const parts = String(raw ?? '').replace(/^\uFEFF/, '').split('@');
+
+    if (parts.length !== 5) {
+        throw new Error(
+            `Unexpected TSETMC MarketWatch response: expected 5 sections, received ${parts.length}`
+        );
+    }
+
+    return {
+        messages: parts[0],
+        marketState: parts[1],
+        prices: parts[2],
+        bestLimits: parts[3],
+        refId: parts[4],
+    };
+}
+
+function normalizePriceRow(row) {
+    const result = { ...row };
+
+    for (const key of [
+        'heven', 'pf', 'pc', 'pl', 'tno', 'tvol', 'tval',
+        'pmin', 'pmax', 'py', 'eps', 'bvol', 'visitcount',
+        'flow', 'tmax', 'tmin', 'z', 'predtran', 'buyop',
+    ]) {
+        // در ردیف‌های افزایشی ممکن است بعضی ستون‌ها اصلاً وجود نداشته باشند.
+        // نباید نبودن آن‌ها باعث پاک شدن مقادیر قبلی شود.
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+            result[key] = toNumber(result[key]);
+        }
+    }
+
+    result.insCode = String(row.insCode);
+    return result;
+}
+
+function normalizeBestLimit(row) {
+    return {
+        insCode: String(row.insCode),
+        number: toNumber(row.number),
+        zo: toNumber(row.zo) ?? 0,
+        zd: toNumber(row.zd) ?? 0,
+        pd: toNumber(row.pd) ?? 0,
+        po: toNumber(row.po) ?? 0,
+        qd: toNumber(row.qd) ?? 0,
+        qo: toNumber(row.qo) ?? 0,
+    };
+}
+
+class TsetmcMarketWatchService {
+    constructor(options = {}) {
+        this.options = {
+            ...DEFAULT_OPTIONS,
+            ...options,
+            headers: {
+                ...DEFAULT_OPTIONS.headers,
+                ...(options.headers || {}),
+            },
+        };
+
+        this.instruments = new Map();
+        this.bestLimits = new Map();
+
+        this.refId = 0;
+        this.h = 0;
+        this.initialized = false;
+        this.inFlight = null;
+        this.lastMessages = [];
+        this.lastMarketState = '';
+        this.lastUpdateAt = 0;
+    }
+
+    async _request(url) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(
+            () => controller.abort(),
+            this.options.timeout
+        );
+
+        try {
+            const response = await fetch(url, {
+                method: 'GET',
+                credentials: 'omit',
+                cache: 'no-store',
+                headers: this.options.headers,
+                signal: controller.signal,
+            });
+
+            if (!response.ok) {
+                throw new Error(`TSETMC HTTP ${response.status}`);
+            }
+
+            return await response.text();
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
+    async _initialize() {
+        const raw = await this._request(INIT_URL);
+        const response = parseResponse(raw);
+
+        const priceRows = parseRows(response.prices, PRICE_COLUMNS);
+
+        if (!priceRows.length) {
+            throw new Error('TSETMC Init returned no instrument price rows.');
+        }
+
+        this.instruments.clear();
+        this.bestLimits.clear();
+
+        for (const row of priceRows) {
+            const instrument = normalizePriceRow(row);
+            this.instruments.set(instrument.insCode, instrument);
+            this.h = Math.max(this.h, instrument.heven || 0);
+        }
+
+        this._mergeBestLimits(response.bestLimits);
+
+        this.refId = toNumber(response.refId) ?? 0;
+        this._setMeta(response);
+        this.initialized = true;
+        this.lastUpdateAt = Date.now();
+    }
+
+    _setMeta(response) {
+        this.lastMessages = response.messages
+            ? response.messages.split(',').filter(Boolean)
+            : [];
+
+        if (response.marketState) {
+            this.lastMarketState = response.marketState;
+        }
+    }
+
+    _mergeBestLimits(raw) {
+        const rows = parseRows(raw, BEST_LIMIT_COLUMNS);
+
+        for (const rawRow of rows) {
+            const row = normalizeBestLimit(rawRow);
+
+            if (row.number == null) continue;
+
+            let levels = this.bestLimits.get(row.insCode);
+
+            if (!levels) {
+                levels = new Map();
+                this.bestLimits.set(row.insCode, levels);
+            }
+
+            // در MarketWatchPlus فقط سطوح تغییرکرده ممکن است ارسال شوند.
+            levels.set(row.number, row);
+        }
+    }
+
+    _mergePrices(raw) {
+        if (!raw) return;
+
+        const rows = raw.split(';').filter(Boolean);
+
+        for (const rawRow of rows) {
+            const values = rawRow.split(',');
+
+            if (values.length === PRICE_UPDATE_COLUMNS.length) {
+                // ردیف افزایشی ۱۰ ستونی برای نماد موجود
+                const update = normalizePriceRow(
+                    Object.fromEntries(
+                        PRICE_UPDATE_COLUMNS.map((column, index) => [
+                            column,
+                            values[index] ?? '',
+                        ])
+                    )
+                );
+
+                const previous = this.instruments.get(update.insCode);
+
+                if (!previous) {
+                    // اطلاعات هویتی نماد جدید در این ردیف وجود ندارد.
+                    // برای دریافت آن باید مجدداً Init انجام شود.
+                    continue;
+                }
+
+                this.instruments.set(update.insCode, {
+                    ...previous,
+                    ...update,
+                });
+
+                this.h = Math.max(this.h, update.heven || 0);
+                continue;
+            }
+
+            // ردیف کامل نماد جدید ممکن است ۲۳ یا ۲۶ ستونی باشد.
+            if (values.length === 26 || values.length === 23) {
+                const columns = values.length === 26
+                    ? PRICE_COLUMNS
+                    : PRICE_COLUMNS.slice(0, 23);
+
+                const row = parseCsvRow(rawRow, columns);
+
+                if (!row) continue;
+
+                const instrument = normalizePriceRow(row);
+
+                this.instruments.set(instrument.insCode, {
+                    ...this.instruments.get(instrument.insCode),
+                    ...instrument,
+                });
+
+                this.h = Math.max(this.h, instrument.heven || 0);
+            }
+        }
+    }
+
+    async _pollPlus() {
+        const requestRefId = this.refId;
+        const params = new URLSearchParams({
+            h: String(this.h),
+            r: String(this.refId),
+        });
+
+        const raw = await this._request(
+            `${PLUS_URL}?${params.toString()}`
+        );
+
+        const response = parseResponse(raw);
+
+        this._mergePrices(response.prices);
+        this._mergeBestLimits(response.bestLimits);
+
+        const rawRefId = String(response.refId ?? '').trim();
+
+        if (rawRefId !== '' && /^\d+$/.test(rawRefId)) {
+            const nextRefId = Number(rawRefId);
+
+            this.refId = nextRefId;
+        }
+
+        // console.log('[TSETMC] RefID:', {
+        //     requestRefId: this.refId,
+        //     responseRefId: response.refId,
+        //     storedRefId: this.refId,
+        // });
+
+        this._setMeta(response);
+        this.lastUpdateAt = Date.now();
+    }
+
+    _toRawAssets() {
+        const result = [];
+
+        for (const instrument of this.instruments.values()) {
+            const levels = this.bestLimits.get(instrument.insCode);
+
+            const blDs = levels
+                ? [...levels.values()]
+                    .sort((a, b) => a.number - b.number)
+                    .map(level => ({
+                        number: level.number,
+                        qmd: level.qd,
+                        pmd: level.pd,
+                        pmo: level.po,
+                        qmo: level.qo,
+                        zo: level.zo,
+                        zd: level.zd,
+                    }))
+                : [];
+
+            result.push({
+                insCode: instrument.insCode,
+
+                // سازگار با mapper فعلی OMEX
+                lva: instrument.l18,
+                lvc: instrument.l30,
+                ztt: instrument.tno,
+                qtc: instrument.tvol,
+                py: instrument.py,
+                pdv: instrument.pl,
+                pcl: instrument.pc,
+                blDs,
+
+                // فیلدهای اضافی
+                heven: instrument.heven,
+                pf: instrument.pf,
+                tval: instrument.tval,
+                pmin: instrument.pmin,
+                pmax: instrument.pmax,
+                eps: instrument.eps,
+                bvol: instrument.bvol,
+                flow: instrument.flow,
+                cs: instrument.cs,
+                tmax: instrument.tmax,
+                tmin: instrument.tmin,
+                z: instrument.z,
+            });
+        }
+
+        return result;
+    }
+
+    async getAssets() {
+        // جلوگیری از ارسال هم‌زمان چند درخواست Init/Plus
+        if (this.inFlight) {
+            await this.inFlight;
+            return this._toRawAssets();
+        }
+
+        this.inFlight = (async () => {
+            if (!this.initialized) {
+                await this._initialize();
+            } else {
+                await this._pollPlus();
+            }
+        })();
+
+        try {
+            await this.inFlight;
+            return this._toRawAssets();
+        } catch (error) {
+            // در صورت خطا، درخواست بعدی از Init شروع می‌شود.
+            if (this.initialized) {
+                this.initialized = false;
+            }
+
+            throw error;
+        } finally {
+            this.inFlight = null;
+        }
+    }
+
+    async reset() {
+        this.initialized = false;
+        this.h = 0;
+        this.refId = 0;
+        this.instruments.clear();
+        this.bestLimits.clear();
+        this.lastMessages = [];
+        this.lastMarketState = '';
+    }
+
+    getStatus() {
+        return {
+            initialized: this.initialized,
+            instrumentCount: this.instruments.size,
+            refId: this.refId,
+            h: this.h,
+            lastUpdateAt: this.lastUpdateAt,
+            lastMessages: [...this.lastMessages],
+            lastMarketState: this.lastMarketState,
+        };
+    }
+}
+
+// یک نمونه مشترک؛ اطلاعات بین فراخوانی‌ها در حافظه نگهداری می‌شود.
+const marketWatchService = new TsetmcMarketWatchService();
+
+async function getListOfTradedAssetsFromOLD_TSETMC() {
+    return marketWatchService.getAssets();
+}
+
+function resetTSETMCMarketWatch() {
+    return marketWatchService.reset();
+}
+
+function getTSETMCMarketWatchStatus() {
+    return marketWatchService.getStatus();
+}
+
+
+
+
 /***/ })
 /******/ 	]);
 /************************************************************************/
@@ -15883,6 +16400,8 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _tsetmcService_js__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(12);
 /* harmony import */ var _synthetic_market_monitor_js__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(13);
 /* harmony import */ var _omexKalaService_js__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(14);
+/* harmony import */ var _oldTsetmcService_js__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(15);
+
 
 
 
@@ -16078,11 +16597,16 @@ const generalConfig = {
 
 
 
-const isProfitEnough = ({ strategy, profitPercent }) => {
+const isProfitEnough = ({ strategy, profitPercent, profitPercentAtSettlement }) => {
 
     if (strategy.isProfitEnough) return true;
 
-    if (profitPercent < 0) return false;
+    profitPercent = Math.max(
+        ...[profitPercent, profitPercentAtSettlement]
+            .filter(Number.isFinite)
+    );
+
+    if (!Number.isFinite(profitPercent) || profitPercent < 0) return false;
 
     if (
         profitPercent <
@@ -16186,52 +16710,57 @@ const showNotificationForOpportunities = (opportunities) => {
 
 
 
-const checkProfitsAnNotif = ({sortedStrategies}) => {
+const checkProfitsAnNotif = ({ sortedStrategies }) => {
 
-    if(isSilentModeActive){
-        return 
+    if (isSilentModeActive) {
+        return;
     }
 
-    const foundStrategy = sortedStrategies.find(strategy => strategy.expectedProfitNotif && strategy.profitPercent > 0);
-
-    if (!foundStrategy)
-        return
-
-    const filterSymbolList = getFilterSymbols();
-
-    const ignoreStrategyList = getIgnoreStrategyNames();
-
-
-    
-    
-    const opportunities = sortedStrategies.filter(strategy => {
-         if (!strategy.expectedProfitNotif)
-            return
-
-        if (tempIgnoredNotifList.find(_strategyName => _strategyName === strategy.name))
-            return
-        if (strategy.profitPercent <= 0)
-            return
-        if (filterSymbolList.length && !filterSymbolList.find(filteredSymbol => strategy.name.includes(filteredSymbol)))
-            return
-
-        
-        if ((0,_ignoreRule_js__WEBPACK_IMPORTED_MODULE_5__.isStrategyIgnored)(strategy,ignoreStrategyList))
-            return false
-        return true
-    }
+    const getMaxProfitPercent = strategy => Math.max(
+        Number.isFinite(strategy.profitPercent) ? strategy.profitPercent : -Infinity,
+        Number.isFinite(strategy.profitPercentAtSettlement) ? strategy.profitPercentAtSettlement : -Infinity
     );
 
-    if (!opportunities.length)
-        return
+    const foundStrategy = sortedStrategies.find(strategy =>
+        strategy.expectedProfitNotif && getMaxProfitPercent(strategy) > 0
+    );
 
+    if (!foundStrategy)
+        return;
+
+    const filterSymbolList = getFilterSymbols();
+    const ignoreStrategyList = getIgnoreStrategyNames();
+
+    const opportunities = sortedStrategies.filter(strategy => {
+
+        if (!strategy.expectedProfitNotif)
+            return false;
+
+        if (tempIgnoredNotifList.includes(strategy.name))
+            return false;
+
+        const profitPercent = getMaxProfitPercent(strategy);
+
+        if (profitPercent <= 0)
+            return false;
+
+        if (filterSymbolList.length &&
+            !filterSymbolList.some(filteredSymbol => strategy.name.includes(filteredSymbol)))
+            return false;
+
+        if ((0,_ignoreRule_js__WEBPACK_IMPORTED_MODULE_5__.isStrategyIgnored)(strategy, ignoreStrategyList))
+            return false;
+
+        return true;
+    });
+
+    if (!opportunities.length)
+        return;
 
     notifiedStrategyList = [].concat(opportunities);
 
     showNotificationForOpportunities(opportunities);
-
-
-}
+};
 
 
 
@@ -18313,6 +18842,7 @@ const calcSyntheticCoveredCallStrategies = (list,
                     const breakeven = breakevenList[0];
 
 
+                    if(!breakeven) return _allPossibleStrategies
                     if(!sellingCall?.optionDetails?.stockSymbolDetails?.last) return _allPossibleStrategies
 
 
@@ -22955,7 +23485,12 @@ const calcBECSStrategies = (list, {priceType, expectedProfitPerMonth, settlement
                         {
                             costWithSign:totalCost, 
                             gainWithSign: calcOffsetGainOfPositions({strategyPositions, stockPrice:offsetPrice})
-                        }) / 100
+                        }) / 100;
+
+
+                    const settlementGain = (0,_common_js__WEBPACK_IMPORTED_MODULE_3__.settlementGainCalculator)({ strategyPositions, stockPrice: option.optionDetails?.stockSymbolDetails?.close })
+                    const profitAtSettlement = totalCost + settlementGain;
+                    const profitPercentAtSettlement = profitAtSettlement / Math.abs(totalCost);
 
 
                     const strategyObj = {
@@ -22973,6 +23508,7 @@ const calcBECSStrategies = (list, {priceType, expectedProfitPerMonth, settlement
                         stockPriceToSarBeSarPercent,
                         breakeven,
                         profitLossRatio,
+                        profitPercentAtSettlement,
                         isWholeProfitable: (profitPercent>0 && !breakeven),
                         name: createStrategyName([option, _option]),
                         profitPercent
@@ -23084,7 +23620,7 @@ const createAndCalcBUS_BES_Strategy = ({ buyingCall, sellingCall, buyingPut, sel
         (0,_common_js__WEBPACK_IMPORTED_MODULE_3__.hasGreaterRatio)({
             num1: callTotalPrice,
             num2: putTotalPrice,
-            properRatio: 25
+            properRatio: 15
         })
     ) {
         return null
@@ -25538,7 +26074,11 @@ const calcBUCS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
                 })
             });
 
-            const breakeven = breakevenList[0];
+
+            const breakeven = (0,_common_js__WEBPACK_IMPORTED_MODULE_3__.findClosestPrice)(
+                breakevenList,
+                sellingPut.optionDetails.stockSymbolDetails.last
+            );
 
 
 
@@ -26541,7 +27081,10 @@ const calcBUPS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
                 })
             });
 
-            const breakeven = breakevenList[0];
+            const breakeven = (0,_common_js__WEBPACK_IMPORTED_MODULE_3__.findClosestPrice)(
+                breakevenList,
+                sellingPut.optionDetails.stockSymbolDetails.last
+            );
 
 
 
@@ -27801,9 +28344,9 @@ const createListFilterContetnByList=(list)=>{
 
         if (settlementTimeDiff < generalConfig.max_time_to_settlement) {
             filteredList.push(filteredItem);
-        } else {
-            longTermFilteredList.push(filteredItem);
+            
         }
+        longTermFilteredList.push(filteredItem);
     }
 
     const optionsGroupedByStock = Object.groupBy(
@@ -28789,7 +29332,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BUPS_COLLARStrategies,
             expectedProfitPerMonth: 0.06,
             min_time_to_settlement: 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -28852,7 +29394,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BUCS_COLLAR_Strategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -28906,7 +29447,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BEPS_COLLARStrategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -28959,7 +29499,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BECS_COLLAR_Strategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -29014,7 +29553,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
@@ -29027,7 +29566,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
@@ -29377,7 +29916,6 @@ const createListFilterContetnByList=(list)=>{
             expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.06,
             min_time_to_settlement : 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -29408,7 +29946,6 @@ const createListFilterContetnByList=(list)=>{
             expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.06,
             min_time_to_settlement : 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -29828,7 +30365,10 @@ const createListFilterContetnByList=(list)=>{
     const ignoreStrategyList = getIgnoreStrategyNames();
 
     let allStrategyListObject = strategyMapList.map(({ strategyName,strategyDirection,allStrategies, htmlTitle, expectedProfitNotif }) => {
-        let filteredStrategies = allStrategies.filter(strategy => isProfitEnough({ strategy, profitPercent: strategy.profitPercent }));
+       
+        let filteredStrategies = allStrategies.filter(strategy => {
+            return isProfitEnough({ strategy, profitPercent: strategy.profitPercent , profitPercentAtSettlement:strategy.profitPercentAtSettlement });
+        });
         
 
         filteredStrategies = filteredStrategies.filter(strategy => {
@@ -30054,8 +30594,10 @@ const createList = ()=>{
 }
 
 const createList2 = async ()=>{
-    // return normalizeAssets(await getAssetsFromTadbirService());
     return normalizeAssets(await getAssetsFromTSETMCService());
+}
+const createList3 = async ()=>{
+    return normalizeAssets(await getAssetsFromOLD_TSETMCService());
 }
 const createBourseKalaList = async ()=>{
     // return normalizeAssets(await getAssetsFromTadbirService());
@@ -30134,6 +30676,28 @@ async function getAssetsFromTSETMCService() {
             bestBuy: bestLimit.pmd,
             bestSell: bestLimit.pmo,
             bestSellQ: bestLimit.qmo,
+        };
+    });
+}
+
+async function getAssetsFromOLD_TSETMCService() {
+    const assets = await (0,_oldTsetmcService_js__WEBPACK_IMPORTED_MODULE_9__.getListOfTradedAssetsFromOLD_TSETMC)();
+
+    return (assets || []).map(asset => {
+        const bestLimit = asset.blDs?.[0] || {};
+
+        return {
+            symbol: asset.lva,
+            name: asset.lvc,
+            quantityOfTrades: asset.ztt,
+            vol: asset.qtc,
+            beforeTodayPrice: asset.py,
+            last: asset.pdv,
+            close: asset.pcl,
+            bestBuyQ: bestLimit.qmd,
+            bestBuy: bestLimit.pmd,
+            bestSell: bestLimit.pmo,
+            bestSellQ: bestLimit.qmo
         };
     });
 }
@@ -30421,8 +30985,9 @@ const interval = async () => {
 
     try {
 
-        const list = createList();
+        // const list = createList();
         // const list = await createList2();
+        const list = await createList3();
         // const list = await createBourseKalaList();
 
          
@@ -30467,10 +31032,12 @@ const interval = async () => {
             tag: `interval_issue`
         });
         
+    } finally {
+        setTimeout(interval, 2000)
     }
     
 
-    setTimeout(interval, 2000)
+    
 }
 
 let newTabList =[];

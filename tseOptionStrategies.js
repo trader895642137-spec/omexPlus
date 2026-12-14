@@ -4,7 +4,7 @@ import './hookFetch.js'
 import './desktopNotificationCheck.js'
 
 
-import { COMMISSION_FACTOR,isTaxFree,getCommissionFactor,mainTotalOffsetGainCalculator,getNearSettlementPrice,totalCostCalculator as totalCostCalculatorCommon, hasGreaterRatio, calculateOptionMargin, settlementProfitCalculator, settlementGainCalculator, showNotification, someOfNokoolGainCalculator, isHourMinGreaterThan, profitPercentCalculator, ETF_LIST, isBuyQueue } from './common.js';
+import { COMMISSION_FACTOR,isTaxFree,getCommissionFactor,mainTotalOffsetGainCalculator,getNearSettlementPrice,totalCostCalculator as totalCostCalculatorCommon, hasGreaterRatio, calculateOptionMargin, settlementProfitCalculator, settlementGainCalculator, showNotification, someOfNokoolGainCalculator, isHourMinGreaterThan, profitPercentCalculator, ETF_LIST, isBuyQueue, findClosestPrice } from './common.js';
 import { findBreakevenList } from './findBreakevens.js';
 import { generateObjConfigByText, isStrategyIgnored } from './ignoreRule.js';
 import { getListOfTradedAssetsFromTSETMC } from './tsetmcService.js';
@@ -14,6 +14,7 @@ import {
     initSyntheticMarketMonitor
 } from "./synthetic-market-monitor.js";
 import { getListOfTradedKalaAssetsFromOmex } from './omexKalaService.js';
+import { getListOfTradedAssetsFromOLD_TSETMC } from './oldTsetmcService.js';
 
 
 
@@ -195,11 +196,16 @@ export const generalConfig = {
 
 
 
-const isProfitEnough = ({ strategy, profitPercent }) => {
+const isProfitEnough = ({ strategy, profitPercent, profitPercentAtSettlement }) => {
 
     if (strategy.isProfitEnough) return true;
 
-    if (profitPercent < 0) return false;
+    profitPercent = Math.max(
+        ...[profitPercent, profitPercentAtSettlement]
+            .filter(Number.isFinite)
+    );
+
+    if (!Number.isFinite(profitPercent) || profitPercent < 0) return false;
 
     if (
         profitPercent <
@@ -303,52 +309,57 @@ const showNotificationForOpportunities = (opportunities) => {
 
 
 
-const checkProfitsAnNotif = ({sortedStrategies}) => {
+const checkProfitsAnNotif = ({ sortedStrategies }) => {
 
-    if(isSilentModeActive){
-        return 
+    if (isSilentModeActive) {
+        return;
     }
 
-    const foundStrategy = sortedStrategies.find(strategy => strategy.expectedProfitNotif && strategy.profitPercent > 0);
-
-    if (!foundStrategy)
-        return
-
-    const filterSymbolList = getFilterSymbols();
-
-    const ignoreStrategyList = getIgnoreStrategyNames();
-
-
-    
-    
-    const opportunities = sortedStrategies.filter(strategy => {
-         if (!strategy.expectedProfitNotif)
-            return
-
-        if (tempIgnoredNotifList.find(_strategyName => _strategyName === strategy.name))
-            return
-        if (strategy.profitPercent <= 0)
-            return
-        if (filterSymbolList.length && !filterSymbolList.find(filteredSymbol => strategy.name.includes(filteredSymbol)))
-            return
-
-        
-        if (isStrategyIgnored(strategy,ignoreStrategyList))
-            return false
-        return true
-    }
+    const getMaxProfitPercent = strategy => Math.max(
+        Number.isFinite(strategy.profitPercent) ? strategy.profitPercent : -Infinity,
+        Number.isFinite(strategy.profitPercentAtSettlement) ? strategy.profitPercentAtSettlement : -Infinity
     );
 
-    if (!opportunities.length)
-        return
+    const foundStrategy = sortedStrategies.find(strategy =>
+        strategy.expectedProfitNotif && getMaxProfitPercent(strategy) > 0
+    );
 
+    if (!foundStrategy)
+        return;
+
+    const filterSymbolList = getFilterSymbols();
+    const ignoreStrategyList = getIgnoreStrategyNames();
+
+    const opportunities = sortedStrategies.filter(strategy => {
+
+        if (!strategy.expectedProfitNotif)
+            return false;
+
+        if (tempIgnoredNotifList.includes(strategy.name))
+            return false;
+
+        const profitPercent = getMaxProfitPercent(strategy);
+
+        if (profitPercent <= 0)
+            return false;
+
+        if (filterSymbolList.length &&
+            !filterSymbolList.some(filteredSymbol => strategy.name.includes(filteredSymbol)))
+            return false;
+
+        if (isStrategyIgnored(strategy, ignoreStrategyList))
+            return false;
+
+        return true;
+    });
+
+    if (!opportunities.length)
+        return;
 
     notifiedStrategyList = [].concat(opportunities);
 
     showNotificationForOpportunities(opportunities);
-
-
-}
+};
 
 
 
@@ -2430,6 +2441,7 @@ const calcSyntheticCoveredCallStrategies = (list,
                     const breakeven = breakevenList[0];
 
 
+                    if(!breakeven) return _allPossibleStrategies
                     if(!sellingCall?.optionDetails?.stockSymbolDetails?.last) return _allPossibleStrategies
 
 
@@ -7072,7 +7084,12 @@ const calcBECSStrategies = (list, {priceType, expectedProfitPerMonth, settlement
                         {
                             costWithSign:totalCost, 
                             gainWithSign: calcOffsetGainOfPositions({strategyPositions, stockPrice:offsetPrice})
-                        }) / 100
+                        }) / 100;
+
+
+                    const settlementGain = settlementGainCalculator({ strategyPositions, stockPrice: option.optionDetails?.stockSymbolDetails?.close })
+                    const profitAtSettlement = totalCost + settlementGain;
+                    const profitPercentAtSettlement = profitAtSettlement / Math.abs(totalCost);
 
 
                     const strategyObj = {
@@ -7090,6 +7107,7 @@ const calcBECSStrategies = (list, {priceType, expectedProfitPerMonth, settlement
                         stockPriceToSarBeSarPercent,
                         breakeven,
                         profitLossRatio,
+                        profitPercentAtSettlement,
                         isWholeProfitable: (profitPercent>0 && !breakeven),
                         name: createStrategyName([option, _option]),
                         profitPercent
@@ -7201,7 +7219,7 @@ const createAndCalcBUS_BES_Strategy = ({ buyingCall, sellingCall, buyingPut, sel
         hasGreaterRatio({
             num1: callTotalPrice,
             num2: putTotalPrice,
-            properRatio: 25
+            properRatio: 15
         })
     ) {
         return null
@@ -9655,7 +9673,11 @@ const calcBUCS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
                 })
             });
 
-            const breakeven = breakevenList[0];
+
+            const breakeven = findClosestPrice(
+                breakevenList,
+                sellingPut.optionDetails.stockSymbolDetails.last
+            );
 
 
 
@@ -10658,7 +10680,10 @@ const calcBUPS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
                 })
             });
 
-            const breakeven = breakevenList[0];
+            const breakeven = findClosestPrice(
+                breakevenList,
+                sellingPut.optionDetails.stockSymbolDetails.last
+            );
 
 
 
@@ -11918,9 +11943,9 @@ const createListFilterContetnByList=(list)=>{
 
         if (settlementTimeDiff < generalConfig.max_time_to_settlement) {
             filteredList.push(filteredItem);
-        } else {
-            longTermFilteredList.push(filteredItem);
+            
         }
+        longTermFilteredList.push(filteredItem);
     }
 
     const optionsGroupedByStock = Object.groupBy(
@@ -12906,7 +12931,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BUPS_COLLARStrategies,
             expectedProfitPerMonth: 0.06,
             min_time_to_settlement: 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -12969,7 +12993,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BUCS_COLLAR_Strategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13023,7 +13046,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BEPS_COLLARStrategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13076,7 +13098,6 @@ const createListFilterContetnByList=(list)=>{
             strategies: BECS_COLLAR_Strategies,
             expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13131,7 +13152,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
@@ -13144,7 +13165,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
@@ -13494,7 +13515,6 @@ const createListFilterContetnByList=(list)=>{
             expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.06,
             min_time_to_settlement : 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13525,7 +13545,6 @@ const createListFilterContetnByList=(list)=>{
             expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.06,
             min_time_to_settlement : 40 * 24 * 3600000,
-            max_time_to_settlement : Infinity,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13945,7 +13964,10 @@ const createListFilterContetnByList=(list)=>{
     const ignoreStrategyList = getIgnoreStrategyNames();
 
     let allStrategyListObject = strategyMapList.map(({ strategyName,strategyDirection,allStrategies, htmlTitle, expectedProfitNotif }) => {
-        let filteredStrategies = allStrategies.filter(strategy => isProfitEnough({ strategy, profitPercent: strategy.profitPercent }));
+       
+        let filteredStrategies = allStrategies.filter(strategy => {
+            return isProfitEnough({ strategy, profitPercent: strategy.profitPercent , profitPercentAtSettlement:strategy.profitPercentAtSettlement });
+        });
         
 
         filteredStrategies = filteredStrategies.filter(strategy => {
@@ -14171,8 +14193,10 @@ const createList = ()=>{
 }
 
 const createList2 = async ()=>{
-    // return normalizeAssets(await getAssetsFromTadbirService());
     return normalizeAssets(await getAssetsFromTSETMCService());
+}
+const createList3 = async ()=>{
+    return normalizeAssets(await getAssetsFromOLD_TSETMCService());
 }
 const createBourseKalaList = async ()=>{
     // return normalizeAssets(await getAssetsFromTadbirService());
@@ -14251,6 +14275,28 @@ async function getAssetsFromTSETMCService() {
             bestBuy: bestLimit.pmd,
             bestSell: bestLimit.pmo,
             bestSellQ: bestLimit.qmo,
+        };
+    });
+}
+
+async function getAssetsFromOLD_TSETMCService() {
+    const assets = await getListOfTradedAssetsFromOLD_TSETMC();
+
+    return (assets || []).map(asset => {
+        const bestLimit = asset.blDs?.[0] || {};
+
+        return {
+            symbol: asset.lva,
+            name: asset.lvc,
+            quantityOfTrades: asset.ztt,
+            vol: asset.qtc,
+            beforeTodayPrice: asset.py,
+            last: asset.pdv,
+            close: asset.pcl,
+            bestBuyQ: bestLimit.qmd,
+            bestBuy: bestLimit.pmd,
+            bestSell: bestLimit.pmo,
+            bestSellQ: bestLimit.qmo
         };
     });
 }
@@ -14537,8 +14583,9 @@ const interval = async () => {
 
     try {
 
-        const list = createList();
+        // const list = createList();
         // const list = await createList2();
+        const list = await createList3();
         // const list = await createBourseKalaList();
 
          
@@ -14583,10 +14630,12 @@ const interval = async () => {
             tag: `interval_issue`
         });
         
+    } finally {
+        setTimeout(interval, 2000)
     }
     
 
-    setTimeout(interval, 2000)
+    
 }
 
 let newTabList =[];

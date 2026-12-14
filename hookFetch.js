@@ -11,7 +11,7 @@ import { showNotification } from "./common";
 
                     showNotification({
                         title: 'مشکل ریکویست',
-                        body: args[0],
+                        // body: args[0],
                         tag: `request_issue`
                     });
                 }
@@ -19,7 +19,7 @@ import { showNotification } from "./common";
             } catch (err) {
                 showNotification({
                     title: 'مشکل ریکویست',
-                    body: args[0],
+                    // body: args[0],
                     tag: `request_issue`
                 });
                 throw err;

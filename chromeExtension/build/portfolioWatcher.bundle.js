@@ -18,6 +18,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   calculateOptionMargin: () => (/* binding */ calculateOptionMargin),
 /* harmony export */   configs: () => (/* binding */ configs),
 /* harmony export */   createDeferredPromise: () => (/* binding */ createDeferredPromise),
+/* harmony export */   findClosestPrice: () => (/* binding */ findClosestPrice),
 /* harmony export */   getCommissionFactor: () => (/* binding */ getCommissionFactor),
 /* harmony export */   getNearSettlementPrice: () => (/* binding */ getNearSettlementPrice),
 /* harmony export */   getReservedMarginOfEstimationQuantity: () => (/* binding */ getReservedMarginOfEstimationQuantity),
@@ -1222,6 +1223,18 @@ const calculateExerciseCost = ({
 
     return total;
 };
+
+
+
+const findClosestPrice = (priceList, targetPrice) =>{
+    if (!priceList?.length) return null;
+
+    return priceList.reduce((closest, current) =>
+        Math.abs(current - targetPrice) < Math.abs(closest - targetPrice)
+            ? current
+            : closest
+    );
+}
 
 /***/ }),
 /* 4 */
@@ -3451,24 +3464,44 @@ const observePriceChanges = () => {
 }
 
 
-const isProfitEnough = ({ strategyPositions, totalProfitPercent, daysLeftToSettlement,expectedProfit }) => {
+const isProfitEnough = ({
+    strategyPositions,
+    totalProfitPercent,
+    daysLeftToSettlement,
+    expectedProfit,
+    settlementProfitByBestPrices
+}) => {
+
+    const profitPercent = Math.max(
+        ...[totalProfitPercent, settlementProfitByBestPrices]
+            .filter(v => typeof v === 'number' && Number.isFinite(v))
+    );
+
+    if (!Number.isFinite(profitPercent)) return false;
+
     if (typeof daysLeftToSettlement !== 'number' || Number.isNaN(daysLeftToSettlement)) {
         daysLeftToSettlement = strategyPositions.find(sp => {
-            sp.daysLeftToSettlement = sp.getDaysLeftToSettlement()
-            return (typeof sp.daysLeftToSettlement === 'number' && !Number.isNaN(sp.daysLeftToSettlement))
+            sp.daysLeftToSettlement = sp.getDaysLeftToSettlement();
+            return Number.isFinite(sp.daysLeftToSettlement);
         })?.daysLeftToSettlement ?? defaultDaysLeftToSettlement;
     }
 
-    daysLeftToSettlement = daysLeftToSettlement>=1 ? daysLeftToSettlement : 1;
+    daysLeftToSettlement = daysLeftToSettlement >= 1 ? daysLeftToSettlement : 1;
 
-    const percentPerDay = Math.pow((1 + (totalProfitPercent / 100)), 1 / daysLeftToSettlement);
+    const percentPerDay = Math.pow((1 + (profitPercent / 100)), 1 / daysLeftToSettlement);
     const percentPerMonth = Math.pow(percentPerDay, 30);
+
     if (expectedProfit?.strategy) {
-        return totalProfitPercent > expectedProfit?.strategy
+        return profitPercent > expectedProfit.strategy;
     }
-    if (!percentPerMonth || !totalProfitPercent || totalProfitPercent <= expectedProfit.minExpectedProfitOfStrategy) return
-    return percentPerMonth >= expectedProfit.expectedProfitPerMonth
-}
+
+    if (!Number.isFinite(percentPerMonth) ||
+        profitPercent <= expectedProfit.minExpectedProfitOfStrategy) {
+        return false;
+    }
+
+    return percentPerMonth >= expectedProfit.expectedProfitPerMonth;
+};
 
 
 const informForExpectedProfitOnStrategy = ({ _strategyPositions, profitPercentByBestPrices, profitPercentByInsertedPrices,settlementProfitByBestPrices,settlementProfitByInsertedPrices }) => {
@@ -3543,7 +3576,7 @@ const informForExpectedProfitOnStrategy = ({ _strategyPositions, profitPercentBy
 
 
     let isProfitGood=false;
-    if (isProfitEnough({strategyPositions:_strategyPositions, totalProfitPercent: profitPercentByBestPrices.defaultQueue, daysLeftToSettlement,expectedProfit})) {
+    if (isProfitEnough({strategyPositions:_strategyPositions, totalProfitPercent: profitPercentByBestPrices.defaultQueue, daysLeftToSettlement,expectedProfit,settlementProfitByBestPrices})) {
 
         isProfitGood =true;
         informExtremeOrderPrice(_strategyPositions, 'openMore');
@@ -7387,39 +7420,79 @@ const checkAndInform = ({ strategyGroupInfoList }) => {
 
 
 let strategyGroupInfoList = [];
-try {
-    const port = chrome.runtime.connect({ name: "receiver" });
 
-    port.onMessage.addListener(({list}) =>{
+let receiverPort = null;
+let reconnectTimer = null;
+let reconnectDelay = 1000;
 
-      try {
+const MAX_RECONNECT_DELAY = 30000;
 
-        lastDataReceivedAt = Date.now();
-        strategyGroupInfoList = enrichStrategyGroupInfoListByInstrumentPrices(strategyGroupInfoList, list);
-        checkAndInform({ strategyGroupInfoList });
-        renderStrategies();
-      } catch (error) {
-        notifyError(error, 'Watcher - دریافت قیمت‌ها');
-      }
+const scheduleReconnect = () => {
+    if (reconnectTimer) return;
 
-    } );
+    reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connectToBackground();
+    }, reconnectDelay);
 
-    setInterval(() => {
+    reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
+};
 
-        const elapsed = Date.now() - lastDataReceivedAt;
+const connectToBackground = () => {
+    if (receiverPort) return;
 
-        if (elapsed > DATA_TIMEOUT ) {
-            
-            notifyError(new Error(), `دریافت قیمت‌ها بیش از ${DATA_TIMEOUT / 1000} ثانیه متوقف شده`);
-        }
+    try {
+        const port = chrome.runtime.connect({ name: "receiver" });
+        receiverPort = port;
 
-    }, 5000);
+        port.onMessage.addListener(({ list }) => {
+            try {
+                lastDataReceivedAt = Date.now();
+                reconnectDelay = 1000;
 
+                strategyGroupInfoList =
+                    enrichStrategyGroupInfoListByInstrumentPrices(
+                        strategyGroupInfoList,
+                        list
+                    );
 
-} catch(err) {
-    console.error("Cannot connect to background:", err);
-     notifyError(err, 'Cannot connect to background');
-}
+                checkAndInform({ strategyGroupInfoList });
+                renderStrategies();
+
+            } catch (error) {
+                notifyError(error, 'Watcher - دریافت قیمت‌ها');
+            }
+        });
+
+        port.onDisconnect.addListener(() => {
+            if (receiverPort !== port) return;
+
+            receiverPort = null;
+
+            console.warn('[WATCHER] اتصال به Background قطع شد.');
+
+            scheduleReconnect();
+        });
+
+    } catch (error) {
+        receiverPort = null;
+        notifyError(error, 'Watcher - اتصال به Background');
+        scheduleReconnect();
+    }
+};
+
+connectToBackground();
+
+setInterval(() => {
+    const elapsed = Date.now() - lastDataReceivedAt;
+
+    if (elapsed > DATA_TIMEOUT) {
+        notifyError(
+            new Error(),
+            `دریافت قیمت‌ها بیش از ${DATA_TIMEOUT / 1000} ثانیه متوقف شده`
+        );
+    }
+}, 5000);
 
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -7734,6 +7807,14 @@ function renderStrategies() {
     const box = document.createElement('div');
     box.className = 'strategy-box';
 
+    const unmatchedPositions = strategyGroupInfo.strategyPositions.filter(
+      position => position._watcherPriceMatched === false
+    );
+
+    if (unmatchedPositions.length) {
+      box.classList.add('has-unmatched-price');
+    }
+
     
 
     const profitPercentByBestPrices = strategyGroupInfo?.openPositionProfitInfo?.profitPercentByBestPrices?.defaultQueue;
@@ -7749,6 +7830,17 @@ function renderStrategies() {
 
     box.innerHTML = `
       <h4 class="title">${strategyGroupInfo?.strategyName}</h4>
+
+      ${unmatchedPositions.length ? `
+    <div class="unmatched-price-warning">
+        ⚠️ عدم تطابق قیمت (${unmatchedPositions.length})
+        <div class="unmatched-price-list">
+            ${unmatchedPositions.map(position => `
+                <div>${position.instrumentName}</div>
+            `).join('')}
+        </div>
+    </div>
+` : ''}
 
 
       <div >

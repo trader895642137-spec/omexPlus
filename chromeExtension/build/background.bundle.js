@@ -308,47 +308,58 @@ __webpack_require__.r(__webpack_exports__);
 const childPortsByTab = new Map();
 
 // نگهداری پورت‌های باز
-let senderPort = null;
-let receiverPorts = new Set();
 
-// وقتی یک تب می‌خواد وصل بشه
+let senderPort = null;
+const receiverPorts = new Set();
+
 chrome.runtime.onConnect.addListener((port) => {
-  console.log("پورت جدید باز شد:", port.name);
-  
-  if (port.name === "sender") {
-    // پورت فرستنده
-    senderPort = port;
-    
-    port.onMessage.addListener((data) => {
-      console.log("داده از فرستنده:", data);
-      
-      // ارسال به همه گیرنده‌ها
-      receiverPorts.forEach(receiverPort => {
-        try {
-          receiverPort.postMessage(data);
-        } catch (e) {
-          console.log("گیرنده قطع شده");
-          receiverPorts.delete(receiverPort);
-        }
-      });
-    });
-    
-    port.onDisconnect.addListener(() => {
-      console.log("فرستنده قطع شد");
-      senderPort = null;
-    });
-  }
-  
-  if (port.name === "receiver") {
-    // پورت گیرنده
-    receiverPorts.add(port);
-    
-    port.onDisconnect.addListener(() => {
-      console.log("گیرنده قطع شد");
-      receiverPorts.delete(port);
-    });
-  }
+
+    console.log("[BACKGROUND] Connected:", port.name);
+
+    if (port.name === "sender") {
+
+        senderPort = port;
+
+        port.onMessage.addListener((data) => {
+
+            receiverPorts.forEach(receiverPort => {
+
+                try {
+                    receiverPort.postMessage(data);
+                } catch (error) {
+                    // حذف نکن؛ onDisconnect مسئول پاک‌سازی است
+                    console.warn(
+                        "[BACKGROUND] Receiver send failed:",
+                        error
+                    );
+                }
+
+            });
+
+        });
+
+        port.onDisconnect.addListener(() => {
+
+            if (senderPort === port) {
+                senderPort = null;
+            }
+
+        });
+
+    }
+
+    if (port.name === "receiver") {
+
+        receiverPorts.add(port);
+
+        port.onDisconnect.addListener(() => {
+            receiverPorts.delete(port);
+        });
+
+    }
+
 });
+
 
 
 const AVERAGE_ALARM = 'average-monitoring';
