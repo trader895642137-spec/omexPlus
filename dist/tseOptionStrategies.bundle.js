@@ -20891,7 +20891,7 @@ const calcBUPSRatioStrategies = (list, {priceType, strategySubName, minQuantityF
 
 
 // Jade Lizard
-const calcBECSRatioStrategies = (list, {priceType, strategySubName, minQuantityFactorOfBECS=0.6, 
+const calcBECSRatioStrategies = (list, {priceType, strategySubName, minQuantityFactorOfBECS=1.1, 
     minStockPriceToSarBeSar=-Infinity,
     maxStockPriceToSarBeSar=Infinity,
     minProfitToFilter,
@@ -21014,13 +21014,9 @@ const calcBECSRatioStrategies = (list, {priceType, strategySubName, minQuantityF
                         });
 
                         const priceThatCauseMaxLossOfBECS = Math.max(...strategyPositionsOfBECS.map(strategyPosition=>strategyPosition.strikePrice))* 1.2;
-                        const priceThatCauseMaxProfitOfBECS = Math.min(...strategyPositionsOfBECS.map(strategyPosition=>strategyPosition.strikePrice))/ 1.2;
-
 
 
                         const maxLossOfBECS = totalCostOfBECS + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBECS, stockPrice:priceThatCauseMaxLossOfBECS});
-                        const maxProfitOfBECS = totalCostOfBECS + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBECS, stockPrice:priceThatCauseMaxProfitOfBECS});
-
 
 
                         const quantityFactorOfBECS = Math.abs(maxProfitOfSellingPut/maxLossOfBECS);
@@ -21060,6 +21056,9 @@ const calcBECSRatioStrategies = (list, {priceType, strategySubName, minQuantityF
                                 }
                             },
                         ]
+
+
+
                         
 
 
@@ -21081,27 +21080,18 @@ const calcBECSRatioStrategies = (list, {priceType, strategySubName, minQuantityF
                             })
                         });
 
-                        const priceThatCauseMaxLossOfBECS_RATIO = Math.min(...strategyPositionsOfBECS_RATIO.map(strategyPosition=>strategyPosition.strikePrice)) / 1.2;
-                        const priceThatCauseMaxProfitOfBECS_RATIO = sellingCall.optionDetails.strikePrice;
                         const priceThatCauseMinProfitOfBECS_RATIO = Math.max(...strategyPositionsOfBECS_RATIO.map(strategyPosition=>strategyPosition.strikePrice)) * 1.3;
 
-
-                        
-
-                        const maxLossOfBECS_RATIO = totalCostOfBECS_RATIO + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBECS_RATIO, stockPrice:priceThatCauseMaxLossOfBECS_RATIO});
-
-                        const maxProfitOfBECS_RATIO = totalCostOfBECS_RATIO + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBECS_RATIO, stockPrice:priceThatCauseMaxProfitOfBECS_RATIO});
                         const minProfitOfBECS_RATIO = totalCostOfBECS_RATIO + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBECS_RATIO, stockPrice:priceThatCauseMinProfitOfBECS_RATIO});
 
 
-                        const maxProfitPercentOfBECS_RATIO = maxProfitOfBECS_RATIO / Math.abs(totalCostOfBECS_RATIO);
                         const minProfitPercentOfBECS_RATIO = minProfitOfBECS_RATIO / Math.abs(totalCostOfBECS_RATIO);
 
 
                         const breakeven = breakevenList[0];
 
                         let isFullBodyProfitable,stockPriceToSarBeSarPercent;
-                        if(!breakeven && maxLossOfBECS_RATIO>0){
+                        if(!breakeven && minProfitOfBECS_RATIO>0){
                             isFullBodyProfitable = true;
                         }else if(!breakeven){
                             return _allPossibleStrategies
