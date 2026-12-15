@@ -16431,8 +16431,8 @@ let prevListSymbolMap = {};
 
 let generalConfig = {
     max_time_to_settlement: 60 * 24 * 3600000,
-    expectedProfitPerMonth: 0.05,
-    minProfitToFilter: 0.01,
+    expectedProfitPerMonth: 0.06,
+    minProfitToFilter: 0.006,
     BUCSSOptionListIgnorer: ({option, minVol}) => {
         return (!option.optionDetails?.stockSymbolDetails || !option.symbol.startsWith('ض')  )
     }
@@ -28096,7 +28096,7 @@ const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
 const ATTRACTIVE_PROFIT_CONFIG = {
     special: {
-        default: strategy => strategy.profitPercent > 1,
+        default: strategy => (strategy.profitPercent > 1) || (strategy.profitPercentAtSettlement > 1),
 
         strategies: {
             BECS: null,
@@ -28765,7 +28765,7 @@ const createListFilterContetnByList=(list)=>{
             strategies: LongGUTS_STRANGLEStrategies,
             max_time_to_settlement: 2 * 24 * 3600000,
             minProfitToFilter : 0.01,
-            nokoolOrNoRequestFactor:0.3,
+            nokoolOrNoRequestFactor:0.2,
             minProfitPercentOfSettlement:-0.10
         }),
 
@@ -28955,12 +28955,6 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement : 40 * 24 * 3600000,
             minProfitToFilter : 0.03,
             isWholeProfitable:false,
-            strategyRules: [
-                {
-                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
-                }
-            ]
         }),
 
 
@@ -28972,12 +28966,6 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement : 40 * 24 * 3600000,
             minProfitToFilter : 0.03,
             isWholeProfitable:true,
-            strategyRules: [
-                {
-                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
-                }
-            ]
         }),
 
         // calcBUCS_BEPS_LongPutStrategies({
@@ -29012,12 +29000,6 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement : 40 * 24 * 3600000,
             minProfitToFilter : 0.03,
             isWholeProfitable:false,
-            strategyRules: [
-                {
-                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
-                }
-            ]
         }),
 
 
@@ -29028,12 +29010,6 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement : 40 * 24 * 3600000,
             minProfitToFilter : 0.03,
             isWholeProfitable:true,
-            strategyRules: [
-                {
-                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
-                }
-            ]
         }),
 
 
@@ -29045,12 +29021,6 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement : 40 * 24 * 3600000,
             minProfitToFilter : 0.03,
             isWholeProfitable:false,
-            strategyRules: [
-                {
-                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
-                }
-            ]
         }),
 
        
@@ -29061,12 +29031,6 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement : 40 * 24 * 3600000,
             minProfitToFilter : 0.03,
             isWholeProfitable:true,
-            strategyRules: [
-                {
-                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
-                }
-            ]
         }),
 
 
@@ -29078,12 +29042,6 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement : 40 * 24 * 3600000,
             minProfitToFilter : 0.03,
             isWholeProfitable:false,
-            strategyRules: [
-                {
-                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
-                }
-            ]
         }),
 
 
@@ -29093,12 +29051,6 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement : 40 * 24 * 3600000,
             minProfitToFilter : 0.03,
             isWholeProfitable:true,
-            strategyRules: [
-                {
-                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
-                }
-            ]
         }),
 
 
@@ -29183,12 +29135,11 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BUPS_COLLARStrategies,
-            expectedProfitPerMonth: 0.06,
             min_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
@@ -29196,19 +29147,17 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BUPS_COLLARStrategies,
-            expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
             max_time_to_settlement : 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BUPS_COLLARStrategies,
-            expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.05
@@ -29245,25 +29194,23 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BUCS_COLLAR_Strategies,
-            expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BUCS_COLLAR_Strategies,
-            expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.04,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
@@ -29273,12 +29220,12 @@ const createListFilterContetnByList=(list)=>{
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
-            nokoolOrNoRequestFactor:0.30,
+            nokoolOrNoRequestFactor:0.20,
             minProfitPercentOfSettlement:-0.10,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.04,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
@@ -29287,7 +29234,7 @@ const createListFilterContetnByList=(list)=>{
             expectedProfitPerMonth: 0.08,
             max_time_to_settlement: 1 * 24 * 3600000,
             minProfitToFilter : 0.01,
-            nokoolOrNoRequestFactor:0.30,
+            nokoolOrNoRequestFactor:0.20,
             minProfitPercentOfSettlement:-0.05
         }),
 
@@ -29298,25 +29245,23 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BEPS_COLLARStrategies,
-            expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BEPS_COLLARStrategies,
-            expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.04,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
@@ -29350,25 +29295,23 @@ const createListFilterContetnByList=(list)=>{
         
         filterStrategiesByConfig({
             strategies: BECS_COLLAR_Strategies,
-            expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 20 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BECS_COLLAR_Strategies,
-            expectedProfitPerMonth: 0.05,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.04,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
         }),
@@ -29697,7 +29640,7 @@ const createListFilterContetnByList=(list)=>{
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.04,
                 }
             ]
         }),
@@ -29716,7 +29659,7 @@ const createListFilterContetnByList=(list)=>{
             max_time_to_settlement: 1 * 24 * 3600000,
             minProfitToFilter : 0.01,
             nokoolOrNoRequestFactor:0.30,
-            minProfitPercentOfSettlement:-0.05
+            minProfitPercentOfSettlement:0.001
         }),
 
 
@@ -29766,7 +29709,6 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BOXStrategies,
-            expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.06,
             min_time_to_settlement : 40 * 24 * 3600000,
             strategyRules: [
@@ -29779,24 +29721,29 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BOXStrategies,
-            expectedProfitPerMonth: 0.035,
-            minProfitToFilter: 0.03,
+            minProfitToFilter: 0.02,
             min_time_to_settlement : 1 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.03,
-                    minProfitToFilter: 0.038
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
+        }),
+
+        filterStrategiesByConfig({
+            strategies: BOXStrategies,
+            max_time_to_settlement : 1 * 27 * 3600000,
+            minProfitToFilter : 0.01,
+            nokoolOrNoRequestFactor:0.30,
+            minProfitPercentOfSettlement:-0.05
         }),
 
 
 
         filterStrategiesByConfig({
             strategies: BOX_BUPS_BECSStrategies,
-            expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.06,
             min_time_to_settlement : 40 * 24 * 3600000,
             strategyRules: [
@@ -29809,17 +29756,22 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BOX_BUPS_BECSStrategies,
-            expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.03,
             min_time_to_settlement : 1 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.03,
-                    minProfitToFilter: 0.038
+                    expectedProfitPerMonth: 0.045,
                 }
             ]
+        }),
+        filterStrategiesByConfig({
+            strategies: BOX_BUPS_BECSStrategies,
+            max_time_to_settlement : 1 * 27 * 3600000,
+            minProfitToFilter : 0.01,
+            nokoolOrNoRequestFactor:0.30,
+            minProfitPercentOfSettlement:-0.05
         }),
 
         
@@ -30048,7 +30000,6 @@ const createListFilterContetnByList=(list)=>{
         filterStrategiesByConfig({
             strategies: calcCOVERED_COLLAR_Strategies(list, {
                 priceType: CONSTS.PRICE_TYPE.BEST_PRICE,
-                expectedProfitPerMonth: 0.04,
                 minProfitToFilter: 0.005,
                 max_time_to_settlement: 40 * 24 * 3600000,
                 expectedProfitNotif: true
@@ -30070,29 +30021,16 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: COVERED_CONVERSION_Strategies,
-            expectedProfitPerMonth: 0.04,
-            minProfitToFilter: 0.001,
+            minProfitToFilter: 0.004,
             min_time_to_settlement : 2 * 27 * 3600000,
             max_time_to_settlement : Infinity,
             customFilterFn: strategy => !(0,_common_js__WEBPACK_IMPORTED_MODULE_3__.isBuyQueue)(strategy.option.optionDetails?.stockSymbolDetails),
         }),
         filterStrategiesByConfig({
             strategies: COVERED_CONVERSION_Strategies,
-            expectedProfitPerMonth: 0.04,
-            minProfitToFilter: 0.001,
+            minProfitToFilter: 0.002,
             max_time_to_settlement : 2 * 27 * 3600000,
             customFilterFn: strategy => !(0,_common_js__WEBPACK_IMPORTED_MODULE_3__.isBuyQueue)(strategy.option.optionDetails?.stockSymbolDetails),
-            isProfitEnoughFn: (strategy) => {
-                const { totalCost, profitPercent, strategyPositions, currentStockPrice } = strategy;
-
-                return (
-                    isProfitEnough({ strategy, profitPercent }) ||
-                    (0,_common_js__WEBPACK_IMPORTED_MODULE_3__.settlementGainCalculator)({
-                        strategyPositions,
-                        stockPrice: currentStockPrice
-                    }) + totalCost > 0
-                );
-            }
         }),
 
 
@@ -30102,28 +30040,15 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: ARBITRAGE_PUTStrategies,
-            expectedProfitPerMonth: 0.04,
-            minProfitToFilter: 0.001,
+            minProfitToFilter: 0.004,
             min_time_to_settlement: 2 * 27 * 3600000,
             customFilterFn: strategy => !(0,_common_js__WEBPACK_IMPORTED_MODULE_3__.isBuyQueue)(strategy.option.optionDetails?.stockSymbolDetails)
         }),
         filterStrategiesByConfig({
             strategies: ARBITRAGE_PUTStrategies,
-            expectedProfitPerMonth: 0.04,
-            minProfitToFilter: 0.001,
+            minProfitToFilter: 0.002,
             max_time_to_settlement : 2 * 27 * 3600000,
             customFilterFn: strategy => !(0,_common_js__WEBPACK_IMPORTED_MODULE_3__.isBuyQueue)(strategy.option.optionDetails?.stockSymbolDetails),
-            isProfitEnoughFn: (strategy) => {
-                const { totalCost, profitPercent, strategyPositions, currentStockPrice } = strategy;
-
-                return (
-                    isProfitEnough({ strategy, profitPercent }) ||
-                    (0,_common_js__WEBPACK_IMPORTED_MODULE_3__.settlementGainCalculator)({
-                        strategyPositions,
-                        stockPrice: currentStockPrice
-                    }) + totalCost > 0
-                );
-            }
         }),
 
 
