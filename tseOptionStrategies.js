@@ -6283,7 +6283,7 @@ const calcCOVERED_BUY_PUT_Strategies = (list, { priceType, expectedProfitPerMont
         const allStockOptions = optionsGroupedByStock[coveredStrategy.option.optionDetails.stockSymbol] || [];
 
 
-        const allPutList = allStockOptions.filter(option => option.isPut && option.settlementTimeDiff === coveredStrategy.settlementTimeDiff);
+        const allPutList = allStockOptions.filter(option => option.isPut &&  option.strikePrice > coveredStrategy.option.strikePrice  &&  option.settlementTimeDiff === coveredStrategy.settlementTimeDiff);
 
 
 
@@ -6325,10 +6325,13 @@ const calcCOVERED_BUY_PUT_Strategies = (list, { priceType, expectedProfitPerMont
             });
 
             const settlementGain = settlementGainCalculator({ strategyPositions, stockPrice: put.optionDetails.stockSymbolDetails.last })
+            const minSettlementGain = settlementGainCalculator({ strategyPositions, stockPrice: Math.max(...strategyPositions.map(strategyPosition => strategyPosition.strikePrice)) * 1.3 })
 
             const profit = totalCost + settlementGain;
+            const minProfit = totalCost + minSettlementGain;
 
             const profitPercent = profit / Math.abs(totalCost);
+            const minProfitPercent = minProfit / Math.abs(totalCost);
 
 
             const breakevenList = findBreakevenList({
@@ -6361,7 +6364,8 @@ const calcCOVERED_BUY_PUT_Strategies = (list, { priceType, expectedProfitPerMont
                 isWholeProfitable: (profitPercent>0 && !breakeven),
                 settlementTimeDiff: put.settlementTimeDiff,
                 name: createStrategyName([coveredStrategy.option.optionDetails?.stockSymbolDetails, coveredStrategy.option, put]),
-                profitPercent
+                profitPercent,
+                minProfitPercent
             }
 
             return _allPossibleStrategies.concat([strategyObj])
@@ -9447,8 +9451,10 @@ const calcBUCS_Long_PutStrategies = (list, {priceType, strategySubName,
                         const currentStokPrice = buyingCall?.optionDetails?.stockSymbolDetails?.last;
 
                         const profitOfBUCS_Long_Put = totalCostOfBUCS_Long_Put + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBUCS_Long_Put, stockPrice:currentStokPrice});
+                        const minProfitOfBUCS_Long_Put = totalCostOfBUCS_Long_Put + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBUCS_Long_Put, stockPrice:Math.max(...strategyPositionsOfBUCS_Long_Put.map(strategyPosition => strategyPosition.strikePrice)) * 1.3});
 
                         const profitPercentOfBUCS_Long_Put = profitOfBUCS_Long_Put / Math.abs(totalCostOfBUCS_Long_Put);
+                        const minProfitPercentOfBUCS_Long_Put = minProfitOfBUCS_Long_Put / Math.abs(totalCostOfBUCS_Long_Put);
 
                         const breakevenList = findBreakevenList({
                             positions:strategyPositionsOfBUCS_Long_Put, 
@@ -9496,10 +9502,10 @@ const calcBUCS_Long_PutStrategies = (list, {priceType, strategySubName,
                             breakeven,
                             settlementTimeDiff: buyingCall.settlementTimeDiff,
                             isWholeProfitable:isFullBodyProfitable,
-                            isProfitEnough : isProfitEnoughFn && isProfitEnoughFn(profitPercentOfBUCS_Long_Put),
+                            isProfitEnough : isProfitEnoughFn && isProfitEnoughFn(minProfitPercentOfBUCS_Long_Put),
                             name: createStrategyName([buyingCall, sellingCall, buyingPut]),
                             // profitPercent: isFullBodyProfitable ? 1: -stockPriceToSarBeSarPercent 
-                            profitPercent: profitPercentOfBUCS_Long_Put 
+                            profitPercent: minProfitPercentOfBUCS_Long_Put 
                         }])
                     }
                     , []);
@@ -9648,8 +9654,10 @@ const calcBUCS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
 
             
             const profit = totalCost + calcOffsetGainOfPositions({strategyPositions, stockPrice:sellingPut.optionDetails.stockSymbolDetails.last});;
+            const minProfit = totalCost + calcOffsetGainOfPositions({strategyPositions, stockPrice:Math.max(...strategyPositions.map(strategyPosition => strategyPosition.strikePrice)) * 1.3});;
 
             const profitPercent = profit / Math.abs(totalCost);
+            const minProfitPercent = minProfit / Math.abs(totalCost);
 
             const breakevenList = findBreakevenList({
                 positions: strategyPositions,
@@ -9685,7 +9693,7 @@ const calcBUCS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
                 isWholeProfitable: (profitPercent>0 && !breakeven),
                 settlementTimeDiff: sellingPut.settlementTimeDiff,
                 name: createStrategyName([...strategyPositions]),
-                profitPercent
+                profitPercent:minProfitPercent
             }
 
             return _allPossibleStrategies.concat([strategyObj])
@@ -9899,8 +9907,10 @@ const calcBECS_Long_CallStrategies = (list, {priceType, strategySubName,
                       
 
                         const profitOfBECS_Long_Call = totalCostOfBECS_Long_Call + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBECS_Long_Call, stockPrice:currentStokPrice});
+                        const minProfitOfBECS_Long_Call = totalCostOfBECS_Long_Call + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBECS_Long_Call, stockPrice:Math.min(...strategyPositionsOfBECS_Long_Call.map(strategyPosition => strategyPosition.strikePrice)) / 1.3});
 
                         const profitPercentOfBECS_Long_Call = profitOfBECS_Long_Call / Math.abs(totalCostOfBECS_Long_Call);
+                        const minProfitPercentOfBECS_Long_Call = minProfitOfBECS_Long_Call / Math.abs(totalCostOfBECS_Long_Call);
 
                         const breakevenList = findBreakevenList({
                             positions:strategyPositionsOfBECS_Long_Call, 
@@ -9947,10 +9957,10 @@ const calcBECS_Long_CallStrategies = (list, {priceType, strategySubName,
                             stockPriceToSarBeSarPercent,
                             breakeven,
                             isWholeProfitable:isFullBodyProfitable,
-                            isProfitEnough : isProfitEnoughFn && isProfitEnoughFn(profitPercentOfBECS_Long_Call),
+                            isProfitEnough : isProfitEnoughFn && isProfitEnoughFn(minProfitPercentOfBECS_Long_Call),
                             name: createStrategyName([buyingCall, sellingCall, anotherBuyingCall]),
                             // profitPercent: isFullBodyProfitable ? 1: -stockPriceToSarBeSarPercent 
-                            profitPercent: profitPercentOfBECS_Long_Call 
+                            profitPercent: minProfitPercentOfBECS_Long_Call 
                         }])
                     }
                     , []);
@@ -10172,8 +10182,10 @@ const calcBEPS_Long_CallStrategies = (list, {priceType, strategySubName,
                         const currentStokPrice = buyingPut?.optionDetails?.stockSymbolDetails?.last;
 
                         const profitOfBEPS_Long_Call = totalCostOfBEPS_Long_Call + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBEPS_Long_Call, stockPrice:currentStokPrice});
+                        const minProfitOfBEPS_Long_Call = totalCostOfBEPS_Long_Call + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBEPS_Long_Call, stockPrice:Math.min(...strategyPositionsOfBEPS_Long_Call.map(strategyPosition => strategyPosition.strikePrice)) / 1.3});
 
                         const profitPercentOfBEPS_Long_Call = profitOfBEPS_Long_Call / Math.abs(totalCostOfBEPS_Long_Call);
+                        const minProfitPercentOfBEPS_Long_Call = minProfitOfBEPS_Long_Call / Math.abs(totalCostOfBEPS_Long_Call);
 
                         const breakevenList = findBreakevenList({
                             positions:strategyPositionsOfBEPS_Long_Call, 
@@ -10220,10 +10232,10 @@ const calcBEPS_Long_CallStrategies = (list, {priceType, strategySubName,
                             stockPriceToSarBeSarPercent,
                             breakeven,
                             isWholeProfitable:isFullBodyProfitable,
-                            isProfitEnough : isProfitEnoughFn && isProfitEnoughFn(profitPercentOfBEPS_Long_Call),
+                            isProfitEnough : isProfitEnoughFn && isProfitEnoughFn(minProfitPercentOfBEPS_Long_Call),
                             name: createStrategyName([buyingPut, sellingPut, buyingCall]),
                             // profitPercent: isFullBodyProfitable ? 1: -stockPriceToSarBeSarPercent 
-                            profitPercent:  profitPercentOfBEPS_Long_Call 
+                            profitPercent:  minProfitPercentOfBEPS_Long_Call 
                         }])
                     }
                     , []);
@@ -10448,8 +10460,10 @@ const calcBUPS_Long_PutStrategies = (list, {priceType, strategySubName,
                         const currentStokPrice = buyingPut?.optionDetails?.stockSymbolDetails?.last;
 
                         const profitOfBUPS_Long_Put = totalCostOfBUPS_Long_Put + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBUPS_Long_Put, stockPrice:currentStokPrice});
+                        const minProfitOfBUPS_Long_Put = totalCostOfBUPS_Long_Put + calcOffsetGainOfPositions({strategyPositions:strategyPositionsOfBUPS_Long_Put, stockPrice:Math.max(...strategyPositionsOfBUPS_Long_Put.map(strategyPosition => strategyPosition.strikePrice)) * 1.3 });
 
                         const profitPercentOfBUPS_Long_Put = profitOfBUPS_Long_Put / Math.abs(totalCostOfBUPS_Long_Put);
+                        const minProfitPercentOfBUPS_Long_Put = minProfitOfBUPS_Long_Put / Math.abs(totalCostOfBUPS_Long_Put);
 
                         const breakevenList = findBreakevenList({
                             positions:strategyPositionsOfBUPS_Long_Put, 
@@ -10497,10 +10511,10 @@ const calcBUPS_Long_PutStrategies = (list, {priceType, strategySubName,
                             breakeven,
                             settlementTimeDiff:buyingPut.settlementTimeDiff,
                             isWholeProfitable:isFullBodyProfitable,
-                            isProfitEnough : isProfitEnoughFn && isProfitEnoughFn(profitPercentOfBUPS_Long_Put),
+                            isProfitEnough : isProfitEnoughFn && isProfitEnoughFn(minProfitPercentOfBUPS_Long_Put),
                             name: createStrategyName([buyingPut, sellingPut, anotherBuyingPut]),
                             // profitPercent: isFullBodyProfitable ? 1: -stockPriceToSarBeSarPercent 
-                            profitPercent: profitPercentOfBUPS_Long_Put 
+                            profitPercent: minProfitPercentOfBUPS_Long_Put 
                         }])
                     }
                     , []);
@@ -10655,8 +10669,10 @@ const calcBUPS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
 
             
             const profit = totalCost + calcOffsetGainOfPositions({strategyPositions, stockPrice:sellingPut.optionDetails.stockSymbolDetails.last});;
+            const minProfit = totalCost + calcOffsetGainOfPositions({strategyPositions, stockPrice:Math.max(...strategyPositions.map(strategyPosition => strategyPosition.strikePrice)) * 1.3 });;
 
             const profitPercent = profit / Math.abs(totalCost);
+            const minProfitPercent = minProfit / Math.abs(totalCost);
 
             const breakevenList = findBreakevenList({
                 positions: strategyPositions,
@@ -10691,7 +10707,7 @@ const calcBUPS_Long_Put_BESStrategies = (list, { priceType, expectedProfitPerMon
                 isWholeProfitable: (profitPercent>0 && !breakeven),
                 settlementTimeDiff: sellingPut.settlementTimeDiff,
                 name: createStrategyName([...strategyPositions]),
-                profitPercent
+                profitPercent:minProfitPercent
             }
 
             return _allPossibleStrategies.concat([strategyObj])
@@ -12568,12 +12584,7 @@ const createListFilterContetnByList=(list)=>{
 
         , calcIRON_BUTT_CONDOR_BUCS_Strategies(list, {
             priceType: CONSTS.PRICE_TYPE.BEST_PRICE,
-            // max_time_to_settlement: 63 * 24 * 3600000,
-            // MIN_BUCS_BECS_diffStrikesRatio:1,
-            // MAX_BUCS_BECS_diffStrikesRatio:1,
-            // maxStockStrike4DistanceInPercent:-0.05,
-            // minStockMiddleDistanceInPercent:-0.06,
-            // maxStockMiddleDistanceInPercent:0.06,
+            
             // TODO: ignorer of option1
             BUCSSOptionListIgnorer: ({ option, minVol }) => {
                 if (!option.optionDetails?.stockSymbolDetails || !option.symbol.startsWith('ض') )
@@ -12897,7 +12908,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUPS_COLLARStrategies,
-            expectedProfitPerMonth: 0.08,
+            expectedProfitPerMonth: 0.07,
             min_time_to_settlement: 2 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -12949,7 +12960,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUCS_COLLAR_Strategies,
-            expectedProfitPerMonth: 0.08,
+            expectedProfitPerMonth: 0.07,
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -13000,7 +13011,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BEPS_COLLARStrategies,
-            expectedProfitPerMonth: 0.08,
+            expectedProfitPerMonth: 0.07,
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -13050,7 +13061,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BECS_COLLAR_Strategies,
-            expectedProfitPerMonth: 0.08,
+            expectedProfitPerMonth: 0.07,
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -13076,7 +13087,7 @@ const createListFilterContetnByList=(list)=>{
 // THISTHIS
         filterStrategiesByConfig({
             strategies: BUCS_Long_PutStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 20 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
@@ -13088,7 +13099,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUCS_Long_PutStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.05,
@@ -13101,7 +13112,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUCS_Long_PutStrategies,
-            expectedProfitPerMonth: 0.08,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -13110,7 +13121,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUCS_Long_PutStrategies,
-            expectedProfitPerMonth: 0.08,
+             expectedProfitPerMonth: 0.08,
             max_time_to_settlement: 1 * 24 * 3600000,
             minProfitToFilter : 0.01,
             nokoolOrNoRequestFactor:0.30,
@@ -13135,32 +13146,32 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BUCS_Long_Put_BESStrategies,
-            expectedProfitPerMonth: 0.05,
+            expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 20 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BUCS_Long_Put_BESStrategies,
-            expectedProfitPerMonth: 0.05,
+            expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.05,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BUCS_Long_Put_BESStrategies,
-            expectedProfitPerMonth: 0.08,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -13169,7 +13180,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUCS_Long_Put_BESStrategies,
-            expectedProfitPerMonth: 0.08,
+             expectedProfitPerMonth: 0.08,
             max_time_to_settlement: 1 * 24 * 3600000,
             minProfitToFilter : 0.01,
             nokoolOrNoRequestFactor:0.30,
@@ -13189,32 +13200,32 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BECS_Long_CallStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 20 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BECS_Long_CallStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.05,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BECS_Long_CallStrategies,
-            expectedProfitPerMonth: 0.08,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -13243,32 +13254,32 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BEPS_Long_CallStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 20 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BEPS_Long_CallStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.05,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BEPS_Long_CallStrategies,
-            expectedProfitPerMonth: 0.08,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -13291,32 +13302,32 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BUPS_Long_PutStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 20 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BUPS_Long_PutStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.05,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BUPS_Long_PutStrategies,
-            expectedProfitPerMonth: 0.08,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 1 * 24 * 3600000,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
@@ -13325,7 +13336,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUPS_Long_PutStrategies,
-            expectedProfitPerMonth: 0.08,
+             expectedProfitPerMonth: 0.08,
             max_time_to_settlement: 1 * 24 * 3600000,
             minProfitToFilter : 0.01,
             nokoolOrNoRequestFactor:0.30,
@@ -13354,33 +13365,32 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BUPS_Long_Put_BESStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 20 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.035,
+                    expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BUPS_Long_Put_BESStrategies,
-            expectedProfitPerMonth: 0.05,
+             expectedProfitPerMonth: 0.035,
             min_time_to_settlement: 10 * 24 * 3600000,
             max_time_to_settlement: 20 * 24 * 3600000,
             minProfitToFilter : 0.05,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    expectedProfitPerMonth: 0.04,
+                     expectedProfitPerMonth: 0.03,
                 }
             ]
         }),
         filterStrategiesByConfig({
             strategies: BUPS_Long_Put_BESStrategies,
-            expectedProfitPerMonth: 0.08,
-            min_time_to_settlement: 1 * 24 * 3600000,
+             expectedProfitPerMonth: 0.035,
             max_time_to_settlement: 10 * 24 * 3600000,
             minProfitToFilter : 0.04,
             nokoolOrNoRequestFactor:0.30,
@@ -13388,7 +13398,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUPS_Long_Put_BESStrategies,
-            expectedProfitPerMonth: 0.08,
+           expectedProfitPerMonth: 0.08,
             max_time_to_settlement: 1 * 24 * 3600000,
             minProfitToFilter : 0.01,
             nokoolOrNoRequestFactor:0.30,
@@ -13698,6 +13708,7 @@ const createListFilterContetnByList=(list)=>{
             strategies: COVERED_BUY_PUT_Strategies,
             min_time_to_settlement: 15 * 24 * 3600000,
             max_time_to_settlement: 40 * 24 * 3600000,
+            expectedProfitPerMonth: 0.035,
             customFilterFn: strategy => !isBuyQueue(strategy.option.optionDetails?.stockSymbolDetails),
         }),
 
@@ -13705,6 +13716,7 @@ const createListFilterContetnByList=(list)=>{
             strategies: COVERED_BUY_PUT_Strategies,
             min_time_to_settlement: 6 * 24 * 3600000,
             max_time_to_settlement: 15 * 24 * 3600000,
+            expectedProfitPerMonth: 0.035,
             customFilterFn: strategy => !isBuyQueue(strategy.option.optionDetails?.stockSymbolDetails),
         }),
        
@@ -13712,6 +13724,7 @@ const createListFilterContetnByList=(list)=>{
             strategies: COVERED_BUY_PUT_Strategies,
             min_time_to_settlement: 1 * 3 * 3600000,
             max_time_to_settlement: 6 * 24 * 3600000,
+            expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.01,
             customFilterFn: strategy => !isBuyQueue(strategy.option.optionDetails?.stockSymbolDetails),
         }),
@@ -13720,6 +13733,7 @@ const createListFilterContetnByList=(list)=>{
         filterStrategiesByConfig({
             strategies: COVERED_BUY_PUT_Strategies,
             max_time_to_settlement: 1 * 3 * 3600000,
+            expectedProfitPerMonth: 0.035,
             minProfitToFilter: 0.003,
             customFilterFn: strategy => !isBuyQueue(strategy.option.optionDetails?.stockSymbolDetails),
         }),
