@@ -1997,14 +1997,19 @@ const calcBUCSStrategies = (list, {priceType,minProfitToFilter, expectedProfitPe
 
                    
 
-                    const profitPercent = profitPercentCalculator(
+                    const offsetProfitPercent = profitPercentCalculator(
                         {
                             costWithSign:totalCost, 
                             gainWithSign:calcOffsetGainOfPositions({ strategyPositions, stockPrice: offsetPrice })
-                        }) / 100
+                        }) / 100;
 
 
+                    const settlementGain = settlementGainCalculator({ strategyPositions, stockPrice: option.optionDetails?.stockSymbolDetails?.close })
+                    const profitAtSettlement = totalCost + settlementGain;
+                    const profitPercentAtSettlement = profitAtSettlement / Math.abs(totalCost);
 
+
+                    const profitPercent = Math.max(offsetProfitPercent,profitPercentAtSettlement)
                 
                     
                     const strategyObj = {
@@ -2025,6 +2030,7 @@ const calcBUCSStrategies = (list, {priceType,minProfitToFilter, expectedProfitPe
                         profitLossRatio,
                         settlementTimeDiff : option.settlementTimeDiff,
                         name: createStrategyName([option, _option]),
+                        profitPercentAtSettlement,
                         profitPercent
                     }
 
@@ -7071,7 +7077,7 @@ const calcBECSStrategies = (list, {priceType, expectedProfitPerMonth, settlement
 
 
 
-                     const profitPercent = profitPercentCalculator(
+                     const offsetProfitPercent = profitPercentCalculator(
                         {
                             costWithSign:totalCost, 
                             gainWithSign: calcOffsetGainOfPositions({strategyPositions, stockPrice:offsetPrice})
@@ -7082,6 +7088,8 @@ const calcBECSStrategies = (list, {priceType, expectedProfitPerMonth, settlement
                     const profitAtSettlement = totalCost + settlementGain;
                     const profitPercentAtSettlement = profitAtSettlement / Math.abs(totalCost);
 
+
+                    const profitPercent = Math.max(offsetProfitPercent,profitPercentAtSettlement)
 
                     const strategyObj = {
                         option: {
