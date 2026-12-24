@@ -12943,10 +12943,22 @@ const createListFilterContetnByList=(list)=>{
 
 
        
+        filterStrategiesByConfig({
+            strategies: BUCS_COLLAR_Strategies,
+            min_time_to_settlement: 40 * 24 * 3600000,
+            expectedProfitPerMonth: 0.07,
+            strategyRules: [
+                {
+                    when: strategy => strategy?.option?.symbol?.includes('هرم'),
+                    expectedProfitPerMonth: 0.06,
+                }
+            ]
+        }),
 
         filterStrategiesByConfig({
             strategies: BUCS_COLLAR_Strategies,
             min_time_to_settlement: 20 * 24 * 3600000,
+            max_time_to_settlement: 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
@@ -13460,12 +13472,12 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BOXStrategies,
-            minProfitToFilter: 0.06,
+            expectedProfitPerMonth: 0.07,
             min_time_to_settlement : 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    minProfitToFilter: 0.045
+                    expectedProfitPerMonth: 0.06,
                 }
             ]
             
@@ -13495,12 +13507,12 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BOX_BUPS_BECSStrategies,
-            minProfitToFilter: 0.06,
+            expectedProfitPerMonth: 0.07,
             min_time_to_settlement : 40 * 24 * 3600000,
             strategyRules: [
                 {
                     when: strategy => strategy?.option?.symbol?.includes('هرم'),
-                    minProfitToFilter: 0.045
+                    expectedProfitPerMonth: 0.06,
                 }
             ]
         }),
@@ -13773,12 +13785,19 @@ const createListFilterContetnByList=(list)=>{
 
 
 
+        filterStrategiesByConfig({
+            strategies: COVERED_CONVERSION_Strategies,
+            expectedProfitPerMonth: 0.07,
+            min_time_to_settlement : 40 * 27 * 3600000,
+            customFilterFn: strategy => !isBuyQueue(strategy.option.optionDetails?.stockSymbolDetails),
+        }),
+
 
         filterStrategiesByConfig({
             strategies: COVERED_CONVERSION_Strategies,
             minProfitToFilter: 0.004,
             min_time_to_settlement : 2 * 27 * 3600000,
-            max_time_to_settlement : Infinity,
+            max_time_to_settlement : 40 * 27 * 3600000,
             customFilterFn: strategy => !isBuyQueue(strategy.option.optionDetails?.stockSymbolDetails),
         }),
         filterStrategiesByConfig({
