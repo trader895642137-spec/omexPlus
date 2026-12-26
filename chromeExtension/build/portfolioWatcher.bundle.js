@@ -3430,15 +3430,31 @@ const calcOffsetProfitOfStrategyInformUntilNotProfit = async () => {
 
 let calcProfitOfStrategyInformUntilNotProfitTimeout;
 
-const calcProfitOfStrategyInformUntilNotProfit =async () => {
-    const isProfit = await calcProfitOfStrategy(strategyPositions);
-    if (isProfit) {
-        clearTimeout(calcProfitOfStrategyInformUntilNotProfitTimeout);
-        calcProfitOfStrategyInformUntilNotProfitTimeout = setTimeout(calcProfitOfStrategyInformUntilNotProfit, 10000);
-    } else {
-        clearTimeout(calcProfitOfStrategyInformUntilNotProfitTimeout);
+const calcProfitOfStrategyInformUntilNotProfit = async () => {
+
+    const result = await calcProfitOfStrategy(strategyPositions);
+
+    if (result.cancelled) {
+        calcProfitOfStrategyInformUntilNotProfitTimeout =
+            setTimeout(
+                calcProfitOfStrategyInformUntilNotProfit,
+                10000
+            );
+        return;
     }
-}
+
+    clearTimeout(calcProfitOfStrategyInformUntilNotProfitTimeout);
+
+    if (result.isProfitable) {
+        calcProfitOfStrategyInformUntilNotProfitTimeout =
+            setTimeout(
+                calcProfitOfStrategyInformUntilNotProfit,
+                10000
+            );
+    } else {
+        calcProfitOfStrategyInformUntilNotProfitTimeout = null;
+    }
+};
 
 const observePriceChanges = () => {
     return strategyPositions.map(strategyPositionObj => {
@@ -3714,15 +3730,12 @@ const calcProfitOfStrategy = async (_strategyPositions) => {
         ];
 
     if (!profitCalculator)
-        return;
+        return { cancelled: false, isProfitable: false };
 
-    // صبر می‌کنیم قیمت در UI بنشیند
     await new Promise(resolve => setTimeout(resolve, 200));
 
-    // اگر در این 200ms درخواست جدیدتری آمده،
-    // این اجرای قدیمی دیگر حق ادامه ندارد
     if (version !== calcProfitOfStrategyVersion)
-        return;
+        return { cancelled: true };
 
     const {
         profitPercentByBestPrices,
@@ -3733,9 +3746,8 @@ const calcProfitOfStrategy = async (_strategyPositions) => {
         strategyPositions: _strategyPositions
     });
 
-    // دوباره چک می‌کنیم، برای احتیاط
     if (version !== calcProfitOfStrategyVersion)
-        return;
+        return { cancelled: true };
 
     const isProfitable = informForExpectedProfitOnStrategy({
         _strategyPositions,
@@ -3745,15 +3757,10 @@ const calcProfitOfStrategy = async (_strategyPositions) => {
         settlementProfitByInsertedPrices
     });
 
-    
-
-    if (isProfitable) {
-        prevCalcProfitOfStrategyTimeout = setTimeout(() => {
-            calcProfitOfStrategy(_strategyPositions);
-        }, 5000);
-    }
-
-    return isProfitable;
+    return {
+        cancelled: false,
+        isProfitable
+    };
 };
 
 
@@ -5065,9 +5072,7 @@ const Run = async (_window = window) => {
     fillCurrentStockPriceByStrikes(strategyPositions);
 
 
-    calcProfitOfStrategy(strategyPositions);
-
-
+    calcProfitOfStrategyInformUntilNotProfit();
     (0,_common_js__WEBPACK_IMPORTED_MODULE_0__.startMarketCountdown)();
 
 

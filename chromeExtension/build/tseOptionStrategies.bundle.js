@@ -28130,6 +28130,8 @@ const ATTRACTIVE_PROFIT_CONFIG = {
             BEPS_COLLAR: null,
             BECS_COLLAR: null,
             BUPS_COLLAR: null,
+            BUCS: strategy => strategy.percentPerMonth > 0.09,
+            BUPS: strategy => strategy.percentPerMonth > 0.09,
             SHORT_STRANGLE:strategy => strategy.percentPerMonth > 0.20,
             SHORT_GUTS:strategy => strategy.percentPerMonth > 0.20,
             LongGUTS_STRANGLE: strategy => strategy.percentPerMonth > 0.07,
