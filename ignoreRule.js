@@ -37,10 +37,28 @@ const CONFIG_TYPE_EXPANSIONS = {
             })
         },
         {
-            type: 'COVERED'
+            type: 'COVERED',
+            modify: config => ({
+                ...config,
+                breakeven: config.breakeven
+                    ? {
+                        ...config.breakeven,
+                        max: config.breakeven.max / 1.04,
+                    }
+                    : null,
+            }),
         },
         {
-            type: 'COVERED_BUY_PUT'
+            type: 'COVERED_BUY_PUT',
+            modify: config => ({
+                ...config,
+                breakeven: config.breakeven
+                    ? {
+                        ...config.breakeven,
+                        max: config.breakeven.max / 1.04,
+                    }
+                    : null,
+            }),
         },
         {
             type: 'COVERED_COLLAR',
