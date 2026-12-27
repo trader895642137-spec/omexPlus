@@ -13865,7 +13865,7 @@ const CONFIG_TYPE_EXPANSIONS = {
                 breakeven: config.breakeven
                     ? {
                         ...config.breakeven,
-                        max: config.breakeven.max * 1.04,
+                        max: config.breakeven.max / 1.04,
                     }
                     : null,
             }),
@@ -28024,6 +28024,7 @@ const filterStrategiesByConfig = ({
 
 };
 
+
 const createGroupedStrategiesHtml = (allStrategyListObject) => {
 
     const groups = {
@@ -28040,15 +28041,50 @@ const createGroupedStrategiesHtml = (allStrategyListObject) => {
     for (const strategyObj of allStrategyListObject) {
 
         if (!strategyObj.filteredStrategies?.length) continue;
-        const direction = strategyObj.strategyDirection;
 
-        // گروه مستقل سود ویژه و فری‌ریسک
-        if (strategyObj.hasSpecialProfit || strategyObj.hasFreeRiskProfit) {
-            groups.specialProfits.push(strategyObj);
+        const specialStrategies = [];
+        const normalStrategies = [];
+
+        for (const strategy of strategyObj.filteredStrategies) {
+
+            if (strategy.hasSpecialProfit || strategy.hasFreeRiskProfit) {
+                specialStrategies.push(strategy);
+            } else {
+                normalStrategies.push(strategy);
+            }
         }
 
-        // گروه‌بندی اصلی بر اساس جهت استراتژی
-        (groups[direction] ?? groups.unknown).push(strategyObj);
+        // موقعیت‌های عادی در گروه اصلی خودشان
+        if (normalStrategies.length) {
+
+            groups[strategyObj.strategyDirection] ??= groups.unknown;
+
+            groups[strategyObj.strategyDirection].push({
+                ...strategyObj,
+                htmlContent: htmlStrategyListCreator({
+                    strategyList: normalStrategies,
+                    title: strategyObj.htmlTitle,
+                    expectedProfitNotif: strategyObj.expectedProfitNotif
+                }),
+                filteredStrategies: normalStrategies
+            });
+
+        }
+
+        // موقعیت‌های سود ویژه و فری‌ریسک در گروه مستقل
+        if (specialStrategies.length) {
+
+            groups.specialProfits.push({
+                ...strategyObj,
+                htmlContent: htmlStrategyListCreator({
+                    strategyList: specialStrategies,
+                    title: strategyObj.htmlTitle,
+                    expectedProfitNotif: strategyObj.expectedProfitNotif
+                }),
+                filteredStrategies: specialStrategies
+            });
+
+        }
     }
 
     const groupTitles = {
@@ -28062,7 +28098,7 @@ const createGroupedStrategiesHtml = (allStrategyListObject) => {
         unknown: 'سایر',
     };
 
-    const htmlContent = Object.entries(groups)
+    return Object.entries(groups)
         .filter(([, strategies]) => strategies.length > 0)
         .map(([direction, strategies]) => `
             <section
@@ -28081,9 +28117,8 @@ const createGroupedStrategiesHtml = (allStrategyListObject) => {
             </section>
         `)
         .join('');
-
-    return htmlContent;
 };
+
 
 
 const calcPercentPerMoth = (strategy, profitPercent = strategy.profitPercent) => {
@@ -28143,8 +28178,10 @@ const ATTRACTIVE_PROFIT_CONFIG = {
             IRON_BUTT_CONDOR_BUPS: strategy => strategy.profitPercent > 0.05 && strategy.percentPerMonth > 0.10,
             ARBITRAGE_PUT: strategy => (strategy.settlementTimeDiff <= TWO_DAYS_MS && strategy.percentPerMonth > 0.05) || strategy.percentPerMonth > 0.07,
             CONVERSION: strategy => (strategy.settlementTimeDiff <= TWO_DAYS_MS && strategy.percentPerMonth > 0.05) || strategy.percentPerMonth > 0.07,
-            COVERED: strategy => (strategy.settlementTimeDiff <= TWO_DAYS_MS && strategy.percentPerMonth > 0.05) || strategy.percentPerMonth > 0.08,
-            COVERED_COLLAR: strategy => (strategy.settlementTimeDiff <= TWO_DAYS_MS && strategy.percentPerMonth > 0.05) || strategy.percentPerMonth > 0.07
+            COVERED: strategy => (strategy.settlementTimeDiff <= TWO_DAYS_MS && strategy.percentPerMonth > 0.05) || strategy.percentPerMonth > 0.085,
+            COVERED_COLLAR: strategy =>{
+                return  (strategy.settlementTimeDiff <= TWO_DAYS_MS && strategy.percentPerMonth > 0.05) || strategy.percentPerMonth > 0.085
+            }
         }
     }
 };
@@ -28170,6 +28207,7 @@ const enrichStrategiesWithProfitTypes = strategies => {
             if (!Object.hasOwn(config.strategies, strategyTypeTitle)) {
                 continue;
             }
+
 
             const isAttractive = config.strategies[strategyTypeTitle]
                 ? config.strategies[strategyTypeTitle](enrichedStrategy)

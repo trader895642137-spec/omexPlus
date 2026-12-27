@@ -67,7 +67,7 @@ const CONFIG_TYPE_EXPANSIONS = {
                 breakeven: config.breakeven
                     ? {
                         ...config.breakeven,
-                        max: config.breakeven.max * 1.04,
+                        max: config.breakeven.max / 1.04,
                     }
                     : null,
             }),
