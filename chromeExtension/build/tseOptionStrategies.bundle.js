@@ -1078,8 +1078,8 @@ const isSellQueue = (stock) => {
 
 
 const  startMarketCountdown = ({
-    targetHour = 12,
-    targetMinute = 30,
+    targetHour = 13,
+    targetMinute = 0,
     showFromSeconds = 60,
     warningSeconds = 15,
     containerId = 'market-countdown'
