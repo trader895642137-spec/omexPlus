@@ -12721,7 +12721,7 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BUCSStrategies,
-            minProfitLossRatio: 0.95,
+            minProfitLossRatio: 0.80,
             isProfitEnoughFn(strategy){
                 return true
             },
@@ -12730,7 +12730,7 @@ const createListFilterContetnByList=(list)=>{
         }),
         filterStrategiesByConfig({
             strategies: BUCSStrategies,
-            minProfitLossRatio: 0.95,
+            minProfitLossRatio: 0.80,
             isProfitEnoughFn(strategy){
                 return strategy.profitPercent>0
             },
@@ -12913,7 +12913,7 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BUPSStrategies,
-            minProfitLossRatio: 0.95,
+            minProfitLossRatio: 0.80,
             isProfitEnoughFn(strategy){
                 return true
             },
@@ -13634,7 +13634,7 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
              strategies: BECSStrategies,
-            minProfitLossRatio: 0.95,
+            minProfitLossRatio: 0.80,
             isProfitEnoughFn(strategy){
                 return true
             },
@@ -13644,7 +13644,7 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BECSStrategies,
-            minProfitLossRatio: 0.95,
+            minProfitLossRatio: 0.80,
             isProfitEnoughFn(strategy){
                 return strategy.profitPercent>0
             },
@@ -13931,7 +13931,7 @@ const createListFilterContetnByList=(list)=>{
 
         filterStrategiesByConfig({
             strategies: BEPSStrategies,
-            minProfitLossRatio: 0.95,
+            minProfitLossRatio: 0.80,
             isProfitEnoughFn(strategy){
                 return true
             },
@@ -14562,8 +14562,8 @@ const interval = async () => {
     try {
 
         // const list = createList();
-        // const list = await createList2();
-        const list = await createList3();
+        const list = await createList2();
+        // const list = await createList3();
         // const list = await createBourseKalaList();
 
          
