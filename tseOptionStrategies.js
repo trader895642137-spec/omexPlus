@@ -14789,6 +14789,8 @@ const listenToBackgroundMessages = () => {
 
 export const RUN = () => {
 
+    document.title = 'کاوشگر استراتژی'
+
     
     // var momentJalaliScriptTag = document.createElement('script');
     // momentJalaliScriptTag.src = "https://cdn.jsdelivr.net/npm/jalali-moment@3.2.3/dist/jalali-moment.browser.js";
