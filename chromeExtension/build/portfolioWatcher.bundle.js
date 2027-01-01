@@ -3373,6 +3373,9 @@ const observeMyOrderInOrdersModal = () => {
 }
 
 
+const OFFSET_PROFIT_CHECK_INTERVAL = 60_000;
+const OFFSET_PROFIT_FAST_CHECK_INTERVAL = 10_000;
+
 let isCheckingOffsetProfit = false;
 let pendingOffsetProfitCheck = false;
 let calcOffsetProfitOfStrategyInformUntilNotProfitTimeout;
@@ -3380,8 +3383,6 @@ let calcOffsetProfitOfStrategyInformUntilNotProfitTimeout;
 const calcOffsetProfitOfStrategyInformUntilNotProfit = async () => {
 
     if (isCheckingOffsetProfit) {
-        // یک درخواست جدید آمده؛ اجرای فعلی تمام شد،
-        // دوباره با آخرین وضعیت بررسی کن.
         pendingOffsetProfitCheck = true;
         return;
     }
@@ -3391,29 +3392,19 @@ const calcOffsetProfitOfStrategyInformUntilNotProfit = async () => {
 
     try {
 
-        const isProfit =
-            await checkStrategyInProfit(strategyPositions);
+        const isProfit = await checkStrategyInProfit(strategyPositions);
 
-        if (isProfit) {
+        clearTimeout(
+            calcOffsetProfitOfStrategyInformUntilNotProfitTimeout
+        );
 
-            clearTimeout(
-                calcOffsetProfitOfStrategyInformUntilNotProfitTimeout
+        calcOffsetProfitOfStrategyInformUntilNotProfitTimeout =
+            setTimeout(
+                calcOffsetProfitOfStrategyInformUntilNotProfit,
+                isProfit
+                    ? OFFSET_PROFIT_FAST_CHECK_INTERVAL
+                    : OFFSET_PROFIT_CHECK_INTERVAL
             );
-
-            calcOffsetProfitOfStrategyInformUntilNotProfitTimeout =
-                setTimeout(
-                    calcOffsetProfitOfStrategyInformUntilNotProfit,
-                    10000
-                );
-
-        } else {
-
-            clearTimeout(
-                calcOffsetProfitOfStrategyInformUntilNotProfitTimeout
-            );
-
-            calcOffsetProfitOfStrategyInformUntilNotProfitTimeout = null;
-        }
 
     } finally {
 
@@ -3421,38 +3412,56 @@ const calcOffsetProfitOfStrategyInformUntilNotProfit = async () => {
 
         if (pendingOffsetProfitCheck) {
             pendingOffsetProfitCheck = false;
-
-            // اجرای بعدی با آخرین state/price
             calcOffsetProfitOfStrategyInformUntilNotProfit();
         }
     }
 };
 
+const PROFIT_CHECK_INTERVAL = 60_000;
+const PROFIT_FAST_CHECK_INTERVAL = 10_000;
+
+let isCheckingProfit = false;
+let pendingProfitCheck = false;
 let calcProfitOfStrategyInformUntilNotProfitTimeout;
 
 const calcProfitOfStrategyInformUntilNotProfit = async () => {
 
-    const result = await calcProfitOfStrategy(strategyPositions);
-
-    if (result.cancelled) {
-        calcProfitOfStrategyInformUntilNotProfitTimeout =
-            setTimeout(
-                calcProfitOfStrategyInformUntilNotProfit,
-                10000
-            );
+    if (isCheckingProfit) {
+        pendingProfitCheck = true;
         return;
     }
 
-    clearTimeout(calcProfitOfStrategyInformUntilNotProfitTimeout);
+    isCheckingProfit = true;
+    pendingProfitCheck = false;
 
-    if (result.isProfitable) {
+    try {
+
+        const result = await calcProfitOfStrategy(strategyPositions);
+
+        clearTimeout(
+            calcProfitOfStrategyInformUntilNotProfitTimeout
+        );
+
+        const nextInterval = result.cancelled
+            ? PROFIT_CHECK_INTERVAL
+            : result.isProfitable
+                ? PROFIT_FAST_CHECK_INTERVAL
+                : PROFIT_CHECK_INTERVAL;
+
         calcProfitOfStrategyInformUntilNotProfitTimeout =
             setTimeout(
                 calcProfitOfStrategyInformUntilNotProfit,
-                10000
+                nextInterval
             );
-    } else {
-        calcProfitOfStrategyInformUntilNotProfitTimeout = null;
+
+    } finally {
+
+        isCheckingProfit = false;
+
+        if (pendingProfitCheck) {
+            pendingProfitCheck = false;
+            calcProfitOfStrategyInformUntilNotProfit();
+        }
     }
 };
 
